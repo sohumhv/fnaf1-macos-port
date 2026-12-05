@@ -231,6 +231,7 @@ void FNaF2Game::InitNightState() {
     m_mangleView = 0;
     m_toyBonnieScare = false;
     m_moveStatic = 0.0f;
+    m_hallMove = 0;
     m_puppetWalking = false;
     m_aiRollT = 0.0f; m_boxRollT = 0.0f; m_puppetRollT = 0.0f; m_occT = 0.0f;
     m_officeOccupied = false;
@@ -395,7 +396,12 @@ static i32 AttackIdToChar(i32 id) {
 // the step's conditions aren't met (the arm stays for the next roll).
 bool FNaF2Game::AdvanceCharStep(i32 ch) {
     CharState& c = m_chars[ch];
-    const bool hallLit = (m_litQ != 0);   // office hall light freezes entries
+    // v2.162: the dump's "viewing hall light" counter (g354): it is set
+    // while the light is on AND the monitor is DOWN (viewing == 0) - the
+    // office's hall light.  It is that counter which freezes the hall
+    // entries, not the raw "lit?" one (the flashlight also works on the
+    // camera feeds - g36/g37).
+    const bool hallLit = HallLight();
     const bool monUp = (m_viewing != 0);
 
     switch (ch) {
@@ -665,21 +671,36 @@ void FNaF2Game::TickAI(f32 dt) {
         }
     }
 
-    // old Foxy at hall 1 under the light: alt3=0, alt9 += 1/frame; retreat
-    // at alt9 > 100+night (g590/g668)
-    if (foxy.room == R_HALL1 && m_litQ) {
+    // old Foxy at hall 1 under the OFFICE light (g590 reads the "viewing
+    // hall light" counter, not the raw "lit?"): alt3 = 0, alt9 += 1/frame.
+    // g668: the retreat - alt9 > 100+night AND the light is off AND the
+    // hall light is off AND he is not in a cooldown -> back to cam 8.
+    if (foxy.room == R_HALL1 && HallLight()) {
         foxy.alt3 = 0.0f;
         foxy.alt9 += 1;
-        if (foxy.alt9 > 100 + m_night) {
-            foxy.alt9 = 0;
-            foxy.room = R_CAM8;
-            foxy.alt1 = 500 + rand() % 500;
-            foxy.alt0 = 0;
-            Sfx("snd_metalrun", false, 19, 100);
-        }
-    } else if (foxy.room != R_HALL1) {
+    }
+    if (foxy.room == R_HALL1 && foxy.alt9 > 100 + m_night &&
+        m_litQ == 0 && !HallLight() && foxy.alt1 == 0) {
+        foxy.alt9 = 0;
+        foxy.room = R_CAM8;
+        foxy.alt1 = 500 + rand() % 500;
+        foxy.alt0 = 0;
+        // (the dump's old foxy alterable[2] is not modelled by the port)
+        m_hallMove = 300;      // g668: the hall blur after the retreat
+        Sfx("snd_metalrun", false, 19, 100);
+    }
+    if (foxy.room != R_HALL1) {
         foxy.alt9 = 0;
     }
+    // v2.162: the dump's "hall movement" counter (g697-700): any
+    // character standing in the hall corridor sets it to 300 frames, and
+    // while it is up the office's lit hall view is the blurred one
+    // (the scene row 99).
+    for (i32 i = 0; i < C_COUNT; ++i) {
+        const i32 r = m_chars[i].room;
+        if (r == R_HALL1 || r == R_HALL2) { m_hallMove = 300; break; }
+    }
+    if (m_hallMove > 0) m_hallMove -= 1;
 
     // old Freddy monitor-up timer (g620/621 + g407-410): while he is at
     // hall stage 2 and you keep the monitor up too long -> straight to box
@@ -1007,7 +1028,7 @@ i32 FNaF2Game::ComputeSceneValue() {
                     switch (cond.a) {
                         case F2ALT_GOLDEN:    v = m_chars[C_GOLDEN].alt0; break;
                         case F2ALT_PUPPET:    v = m_chars[C_PUPPET].alt18; break;
-                        case F2ALT_HALLMOVE:  v = (m_moveStatic > 0.0f) ? 1 : 0; break;
+                        case F2ALT_HALLMOVE:  v = (m_hallMove > 0) ? 1 : 0; break;
                         case F2ALT_LEFTLIGHT: v = m_ventL; break;
                         case F2ALT_RIGHTLIGHT:v = m_ventR; break;
                         default: break;

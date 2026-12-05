@@ -342,6 +342,12 @@ public:
     f32    GetNightElapsed() const { return m_nightT; }       // the 20 s face timer
     i32    GetToxic()           const { return m_toxic; }
     i32    GetBlackoutTimer()   const { return m_blackoutTimer; }
+    // v2.162: the dump's "viewing hall light" counter (g354): the light
+    // is on AND the monitor is down (the office's hall light).  It is
+    // that counter which freezes the hall entries and which gives the
+    // golden away - not the raw "lit?" one (the flashlight also works
+    // on the camera feeds, g36/g37).
+    bool   HallLight()          const { return m_litQ != 0 && m_viewing == 0; }
     i32    GetRandomImage()     const { return m_randomImage; }
     bool   IsShadowBonnie()     const { return m_shadowT >= 0.0f; }
     f32    GetShadowT()         const { return m_shadowT; }
@@ -474,6 +480,9 @@ private:
     i32    m_mangleView;       // Active 20 value in office
     bool   m_toyBonnieScare;   // Active 19 (toy Bonnie office sprite)
     f32    m_moveStatic;       // feed static burst 0..1
+    i32    m_hallMove;         // v2.162: the dump's "hall movement"
+                               // counter (300 frames of blur after a
+                               // character crosses the hall - g697-700)
     bool   m_puppetWalking;    // v2.59: the Puppet left the box and walks
     // v2.61: FNAF1-style title navigation (4 options, visibility by session
     // unlocks until the FNAF2 save system lands)

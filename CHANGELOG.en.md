@@ -35,6 +35,15 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   monitor DOWN (viewing == 0), the mask open and BB not at the desk
   (g187/g190), and their lit hall views are now part of the scene table
   (the left/right light groups g173-g183).
+- **The office light is the dump's "viewing hall light".** That counter
+  (g354) is set only while the light is on AND the monitor is down — it
+  is what freezes the hall entries and what the old Foxy reacts to
+  (g590/g668); the port used the raw "lit?" flag, so with the
+  flashlight now working on the cameras the hall would have frozen
+  while you watched a feed. The old Foxy also retreats exactly like the
+  dump (the light must be off), and the "hall movement" counter
+  (g697-g700, 300 frames of blurred hall view after a character crosses
+  the hall) is modelled.
 - **The office shows the flashlight's battery** — the dump's layer-4
   gauge (img 690 at (51,23)) and the "battery life" counter (@(39,37)),
   both destroyed by the dump when the battery runs out (g172) — and the
