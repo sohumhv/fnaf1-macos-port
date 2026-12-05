@@ -509,6 +509,17 @@ void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sce
                        kHudStrip, 942.0f, 102.0f, 0xFFFFFFFF);
     }
 
+    // v2.162: the FLASHLIGHT BATTERY gauge (the dump's layer 4: the
+    // "Active 22" art img_690 @(51,23) and the "battery life" counter
+    // @(39,37)).  The dump destroys both when the battery runs out
+    // (group 172), so they vanish with the last bar.
+    if (game.GetBatteryLife() > 0) {
+        static const int kHudStrip[14] = { 101, 124, 126, 131, 146, 147, 149,
+                                           150, 167, 169, 170, 171, 172, 173 };
+        DrawNat(690, 51.0f, 23.0f, 0xFFFFFFFF);
+        DrawCounterNat(game.GetBatteryLife(), kHudStrip, 39.0f, 37.0f, 0xFFFFFFFF);
+    }
+
     // v2.60: the office-side danger face ("danger 1", img_494/495, angry 496/497)
     if (game.IsMusicBoxDanger()) {
         const bool angry = game.GetMusicGauge() <= 200.0f;
@@ -672,6 +683,11 @@ void FNaF2Render::RenderMonitor(const FNaF2Game& game, f32 time, f32 sinceSwitch
     // 1024x768, mostly transparent).
     DrawNat(44, 0.0f, 0.0f, 0xFFFFFFFF);
 
+    // v2.162: the REC indicator (the dump's "rec" object, objInfo 212,
+    // img_676 @(49,96) on layer 4) — the dump shows it while the monitor
+    // is UP (group 719) and hides it in the office (group 718).
+    DrawNat(676, 49.0f, 96.0f, 0xFFFFFFFF);
+
     // CAM 11 (Prize Corner): the MUSIC BOX at its dump spots — the button
     // img_251 (357,566), the "Wind Up Music Box" plate img_472 (364,577)
     // and the "click & hold" plate img_486 (357,635) — all SHOWN only while
@@ -824,6 +840,16 @@ void FNaF2Render::RenderDream(const FNaF2Game& game, f32 time) {
         DrawWorld(kBonnie[fi], 243.0f, 300.0f, 400.0f, 460.0f, pan, 0xFFFFFFFF);
         DrawWorld(kChica[fi], 2348.0f, 300.0f, 400.0f, 460.0f, pan, 0xFFFFFFFF);
     }
+    // v2.162: the dream's PURPLE pan columns — the dump's layer-0 objects
+    // "pan left" (589), "pan left 2" (607), "right pan 2" (621) and "pan
+    // right" (620).  They are the dream's foreground (the dump's replay
+    // shows the purple gradient at both ends of the strip) and they are
+    // also the mouse zones the dump pans with (groups 3-5); the port
+    // drew neither the art nor the zones.
+    DrawWorld(589,  -68.0f, -196.0f, 346.0f, 1086.0f, pan, 0xFFFFFFFF);
+    DrawWorld(607, -128.0f,  -92.0f, 642.0f, 1086.0f, pan, 0xFFFFFFFF);
+    DrawWorld(621, 1988.0f, -106.0f, 516.0f, 1086.0f, pan, 0xFFFFFFFF);
+    DrawWorld(620,  760.0f, -144.0f, 266.0f, 1086.0f, pan, 0xFFFFFFFF);
     if (game.GetNight() == 4)
         DrawWorld(624, 1514.0f, 340.0f, 220.0f, 300.0f, pan, 0xFFFFFFFF);  // golden Freddy
     if (game.GetNight() == 5) {

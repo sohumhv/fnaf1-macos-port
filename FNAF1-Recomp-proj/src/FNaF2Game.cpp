@@ -4,6 +4,7 @@
  */
 
 #include "FNaF2Game.h"
+#include "FNaF2Scene.h"   // v2.162: the generated camera scene rows
 #include "SystemDate.h"   // v2.74: the dashboard's date (the date events)
 #include <cstdlib>
 
@@ -888,20 +889,32 @@ void FNaF2Game::TickMask(f32 dt, bool wantMask) {
     }
 }
 
-void FNaF2Game::TickLights(f32 dt, bool lightHeld, bool ventLHeld, bool ventRHeld) {
+void FNaF2Game::TickLights(f32 dt, bool lightHeld, bool lightPressed,
+                           bool ventLHeld, bool ventRHeld) {
     // vent lights (g187-190 + g173-175/181-183): hold, auto-off 0.2 s,
     // blocked while BB is at the desk (error)
+    // v2.162: the dump's g187/g189 also require "viewing" == 0 - the hall
+    // lights only work with the camera monitor DOWN (g2/g3 reset them
+    // when the monitor moves).
     const bool bbDesk = HasBBInOffice();
-    m_ventL = (ventLHeld && !bbDesk && m_maskState == 0) ? 1 : 0;
-    m_ventR = (ventRHeld && !bbDesk && m_maskState == 0) ? 1 : 0;
+    const bool canVent = !bbDesk && m_maskState == 0 && m_viewing == 0;
+    m_ventL = (ventLHeld && canVent) ? 1 : 0;
+    m_ventR = (ventRHeld && canVent) ? 1 : 0;
     if (bbDesk && (ventLHeld || ventRHeld))
         Sfx("snd_error", false, 12, 80);
-    // flashlight (g35-43): hold, blocked by battery/danger/mask/BB
-    const bool canLight = m_batteryLife > 0 && m_maskState == 0 &&
-                          m_inDanger == 0 && !bbDesk && m_viewing == 0;
+    // flashlight (g35-43): hold, blocked by battery/danger/mask/BB.
+    // v2.162: the dump lights it in the office AND on the cameras - g36
+    // (viewing > 0, != 10) and g37 (viewing == 10) have no
+    // "viewing == 0" condition, so the LIT camera feeds (the scene rows
+    // with "lit?" == 1) are reachable.  The port blocked the light while
+    // the monitor was up, so those feeds never showed.
+    const bool canLight = m_batteryLife > 0 && m_inDanger == 0 && !bbDesk &&
+                          (m_viewing != 0 || m_maskState == 0);
     m_litQ = (lightHeld && canLight) ? 1 : 0;
-    if (lightHeld && !m_litQ && m_batteryLife > 0 && m_maskState == 0)
-        Sfx("snd_error", false, 12, 60);   // denied click (g38)
+    // g38: the denied click - the flashlight key is PRESSED while BB is
+    // at the desk (the dump's error sound).
+    if (lightPressed && m_batteryLife > 0 && m_inDanger == 0 && bbDesk)
+        Sfx("snd_error", false, 12, 60);
     // battery (g170): -1 per frame while lit
     if (m_litQ) {
         m_batteryLife -= 1;
@@ -923,138 +936,96 @@ void FNaF2Game::TickLights(f32 dt, bool lightHeld, bool ventLHeld, bool ventRHel
     // office"); the drawing is shown in the office (g481).
     if (!m_paperPalsOffice && m_viewing == 4)
         m_paperPalsOffice = true;
-    if (m_yellowBear && m_litQ && m_attacker == 0 && m_scareT < 0.0f) {
+    // v2.162: the attack needs the OFFICE light - the dump's g354 sets
+    // the "viewing hall light" counter only while "viewing" == 0, and
+    // g613 (the golden attacks) reads that counter.
+    if (m_yellowBear && m_litQ && m_viewing == 0 &&
+        m_attacker == 0 && m_scareT < 0.0f) {
         m_yellowBear = false;
         DispatchAttack(C_GOLDEN);   // id 12 -> the seq 21 golden art
     }
 }
 
 // ---------------------------------------------------------------------------
-// v2.59: the scene selector — a direct transcription of the cam-view groups
-// (g44-136). Groups fire in ORDER and the LAST matching one wins, so the
-// table below is evaluated top-to-bottom and the final match returns.
-// Presence checks read the character rooms (R_CAMn == the dump's cam zones).
+// v2.162: the scene selector — the DUMP's own rows.
+//
+// The camera feeds and the office hall views are chosen by the event
+// groups that set the "Active 16" object's animation (the scene value).
+// The port used to carry a hand-written transcription of those groups;
+// it had drifted (a quarter of all states picked a different feed than
+// the dump - the "the character is NOT in the zone" branches were
+// missing and a few values were swapped).  The rows are now GENERATED
+// from the dump (tools/offline/gen_f2scene.py -> include/FNaF2Scene.h)
+// and evaluated in order: the LAST matching row wins, the CTF event
+// system's rule.
 // ---------------------------------------------------------------------------
+namespace {
+
+// the dump's comparison operators
+bool F2Cmp(int cmp, i32 a, i32 b) {
+    switch (cmp) {
+        case F2CMP_EQ: return a == b;
+        case F2CMP_NE: return a != b;
+        case F2CMP_LT: return a <  b;
+        case F2CMP_LE: return a <= b;
+        case F2CMP_GT: return a >  b;
+        case F2CMP_GE: return a >= b;
+        default: return false;
+    }
+}
+
+} // namespace
+
 i32 FNaF2Game::ComputeSceneValue() {
-    const bool lit = (m_litQ != 0);
-    const i32 v = m_viewing;
     i32 value = 0;
-    // NOTE: the macro parameter must NOT be named "room" — it would
-    // substitute the `.room` member access inside the body.
-#define AT(ch, r) (m_chars[(ch)].room == (r))
-#define VAL(x) value = (x)
-    if (v == 9) {
-        if (!lit) { if (AT(C_TOY_BONNIE,9)&&AT(C_TOY_CHICA,9)) VAL(46); else if (AT(C_TOY_CHICA,9)) VAL(39); else if (AT(C_TOY_FREDDY,9)) VAL(41); else VAL(89); }
-        else      { if (AT(C_TOY_BONNIE,9)&&AT(C_TOY_CHICA,9)) VAL(12); else if (AT(C_TOY_CHICA,9)) VAL(40); else if (AT(C_TOY_FREDDY,9)) VAL(42); else VAL(89); }
-    }
-    if (v == 5) {
-        if (!lit) VAL(13);
-        else {
-            if (!AT(C_TOY_CHICA,5) && !AT(C_OLD_BONNIE,5)) { if (m_randomImage != 3) VAL(14); else { VAL(96); m_blackoutTimer += 1; } }
-            if (AT(C_OLD_BONNIE,5)) VAL(60);
-            else if (AT(C_TOY_CHICA,5)) VAL(52);
-            if (AT(C_BB,5)) VAL(100);
-        }
-    }
-    if (v == 6) {
-        if (!lit) VAL(15);
-        else {
-            if (AT(C_NEW_FOXY,6)) VAL(81);
-            else if (AT(C_OLD_CHICA,6)) VAL(68);
-            else if (AT(C_TOY_BONNIE,6)) VAL(45);
-            else VAL(16);
-        }
-    }
-    if (v == 10) {
-        if (!lit) { if (AT(C_BB,10)) VAL(17); else VAL(85); }
-        else {
-            if (AT(C_TOY_FREDDY,10)) { if (AT(C_BB,10)) VAL(54); else VAL(86); }
-            else { if (AT(C_BB,10)) VAL(18); else VAL(87); }
-        }
-    }
-    if (v == 12) {
-        if (!lit) VAL(19);
-        else { if (AT(C_NEW_FOXY,12)) VAL(20); else VAL(80); }
-    }
-    if (v == 7) {
-        if (!lit) { if (AT(C_TOY_CHICA,7)) { if (AT(C_OLD_BONNIE,7)) VAL(21); else VAL(48); } else VAL(21); }
-        else {
-            if (AT(C_OLD_BONNIE,7)) VAL(57);
-            else if (AT(C_OLD_FREDDY,7) && !AT(C_TOY_CHICA,7)) VAL(70);
-            else if (AT(C_TOY_CHICA,7)) VAL(49);
-            else VAL(22);
-        }
-    }
-    if (v == 8) {
-        if (!lit) VAL(23);
-        else {
-            if (AT(C_OLD_FREDDY,8) && AT(C_OLD_FOXY,8)) {
-                if (m_randomImage > 100) VAL(64); else { VAL(94); m_blackoutTimer += 1; }
+    for (int i = 0; i < F2SceneRowCount; ++i) {
+        const F2SceneRow& row = F2SceneRows[i];
+        bool ok = true;
+        for (int c = 0; c < (int)row.count && ok; ++c) {
+            const F2SceneCond& cond = row.conds[c];
+            switch (cond.kind) {
+                case F2SK_VIEWING:
+                    ok = F2Cmp(cond.cmp, m_viewing, (i32)cond.b);
+                    break;
+                case F2SK_LIT:
+                    ok = F2Cmp(cond.cmp, m_litQ, (i32)cond.b);
+                    break;
+                case F2SK_RANDOM:
+                    ok = F2Cmp(cond.cmp, m_randomImage, (i32)cond.b);
+                    break;
+                case F2SK_CHAR: {
+                    // the character is (not) in the zone object
+                    i32 room = R_NONE;
+                    if (cond.a < (int)C_COUNT) room = m_chars[cond.a].room;
+                    else if (cond.a == F2SC_PAPER_PALS)
+                        room = m_paperPalsOffice ? R_OFFICE : R_CAM4;
+                    ok = F2Cmp(cond.cmp, room, (i32)cond.b);
+                    break;
+                }
+                case F2SK_ALTER: {
+                    i32 v = 0;
+                    switch (cond.a) {
+                        case F2ALT_GOLDEN:    v = m_chars[C_GOLDEN].alt0; break;
+                        case F2ALT_PUPPET:    v = m_chars[C_PUPPET].alt18; break;
+                        case F2ALT_HALLMOVE:  v = (m_moveStatic > 0.0f) ? 1 : 0; break;
+                        case F2ALT_LEFTLIGHT: v = m_ventL; break;
+                        case F2ALT_RIGHTLIGHT:v = m_ventR; break;
+                        default: break;
+                    }
+                    ok = F2Cmp(cond.cmp, v, (i32)cond.b);
+                    break;
+                }
+                default:
+                    ok = false;
+                    break;
             }
-            else if (AT(C_OLD_BONNIE,8)) { if (AT(C_OLD_CHICA,8)) { if (AT(C_OLD_FREDDY,8)) VAL(63); else VAL(62); } else VAL(24); }
-            else VAL(23);
+        }
+        if (ok) {
+            value = row.value;
+            // the rows that also tick the dump's "blackout timer"
+            if (row.blackout) m_blackoutTimer += 1;
         }
     }
-    if (v == 11) {
-        if (!lit) VAL(25);
-        else {
-            const CharState& p = m_chars[C_PUPPET];
-            if (p.alt18 >= 3) { if (m_randomImage > 100) VAL(79); else { VAL(95); m_blackoutTimer += 1; } }
-            else if (p.alt18 == 2) VAL(78);
-            else if (p.alt18 == 1) VAL(77);
-            else VAL(26);
-        }
-    }
-    if (v == 1) {
-        if (!lit) VAL(27);
-        else {
-            if (AT(C_OLD_BONNIE,1)) VAL(59);
-            else if (AT(C_TOY_CHICA,1)) { if (AT(C_OLD_BONNIE,1)) VAL(51); else VAL(28); }
-            else VAL(0);   // lit & empty matches NO group — the feed sticks (dump quirk)
-        }
-    }
-    if (v == 3) {
-        if (!lit) { if (AT(C_OLD_FREDDY,3)) VAL(71); else VAL(0); }
-        else {
-            if (AT(C_OLD_FREDDY,3)) VAL(72);
-            else if (AT(C_TOY_BONNIE,3)) VAL(43);
-            else VAL(0);
-        }
-    }
-    if (v == 4) {
-        if (!lit) { if (AT(C_TOY_BONNIE,4)) VAL(90); else VAL(31); }
-        else {
-            if (AT(C_OLD_CHICA,4)) { if (AT(C_TOY_BONNIE,4)) VAL(88); else VAL(67); }
-            else if (AT(C_TOY_BONNIE,4)) VAL(91);
-            else VAL(0);
-        }
-    }
-    if (v == 2) {
-        if (!lit) { if (AT(C_OLD_CHICA,2)) VAL(65); else VAL(0); }
-        else {
-            if (AT(C_OLD_CHICA,2)) { if (AT(C_TOY_BONNIE,2)) VAL(44); else VAL(66); }
-            else VAL(0);
-        }
-    }
-    if (v == 0) {
-        // office (g123-136): dark office / lit hall views
-        const CharState& g = m_chars[C_GOLDEN];
-        const bool blur = (m_moveStatic > 0.0f);   // "hall movement" window
-        if (!lit) { VAL(35); return value; }
-        if (blur) { VAL(99); return value; }
-        if (AT(C_OLD_FREDDY, R_HALL2)) { VAL(73); return value; }
-        if (AT(C_TOY_FREDDY, R_HALL2)) { VAL(56); return value; }
-        if (AT(C_GOLDEN, R_CAM8) && g.alt0 != 0) { VAL(93); return value; }  // manifested
-        if (AT(C_OLD_BONNIE, R_HALL1)) { if (AT(C_OLD_FOXY, R_HALL1)) VAL(97); else VAL(58); return value; }
-        if (AT(C_OLD_FOXY, R_HALL1)) { VAL(84); return value; }
-        if (AT(C_NEW_FOXY, R_HALL1)) { VAL(76); return value; }
-        if (AT(C_TOY_CHICA, R_HALL1)) { VAL(50); return value; }
-        if (AT(C_TOY_FREDDY, R_HALL1)) { VAL(55); return value; }
-        VAL(36);   // lit empty hall
-        return value;
-    }
-#undef AT
-#undef VAL
     return value;
 }
 
@@ -1131,7 +1102,8 @@ void FNaF2Game::TickOffice(f32 dt, const FNaF2Inputs& in) {
     }
 
     TickMask(dt, in.maskHeld);
-    TickLights(dt, in.lightHeld, in.ventLightLHeld, in.ventLightRHeld);
+    TickLights(dt, in.lightHeld, in.lbPressed,
+               in.ventLightLHeld, in.ventLightRHeld);
     TickMusicBox(dt, in.windHeld && m_viewing == 11);
     TickAI(dt);
     TickDanger(dt);
@@ -1268,7 +1240,13 @@ void FNaF2Game::Tick(f32 dt, const FNaF2Inputs& in) {
             }
             if (m_cardT >= 2.0f || in.aPressed) {
                 m_cardT = 0.0f;
-                if (m_cine == 0)              RequestScreen(SCR_DREAM);   // fresh save
+                if (m_cine == 0) {            // fresh save
+                    // v2.162: the dump's frame 13 group 2 scrolls to the
+                    // "follow screen" marker -> the top-left is the
+                    // marker minus half the viewport = 588.
+                    m_dreamPan = 588.0f;
+                    RequestScreen(SCR_DREAM);
+                }
                 else if (m_bootRare == 1)     RequestScreen(SCR_RARE1);   // the 1/1000
                 else                          RequestScreen(SCR_TITLE);
             }
@@ -1411,7 +1389,12 @@ void FNaF2Game::Tick(f32 dt, const FNaF2Inputs& in) {
                 else if (m_nightNext >= 3 && m_nightNext <= 5) {
                     RequestScreen(SCR_DREAM);
                     m_scratchT = 0.0f; m_cardT = 0.0f;
-                    m_dreamPan = 738.0f;   // the follow-screen anchor start
+                    // v2.162: the dump's frame 13 group 2 scrolls to the
+                    // "follow screen" marker (1100,390) -> the viewport's
+                    // top-left is the marker minus half the viewport
+                    // (1100-512, 390-384) = (588,6).  The old 738 was a
+                    // guess (the middle of the scroll range).
+                    m_dreamPan = 588.0f;
                     m_blackout = 0.0f;
                 }
                 else if (m_nightNext == 6) { m_nightNext = 5; RequestScreen(SCR_END5); m_cardT = 0.0f; m_beat5 = true; m_saveDirty = true; }

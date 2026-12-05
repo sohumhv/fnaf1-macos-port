@@ -405,7 +405,8 @@ private:
     void TickDanger(f32 dt);      // encounter pipeline + box
     void TickMusicBox(f32 dt, bool winding);
     void TickMask(f32 dt, bool wantMask);
-    void TickLights(f32 dt, bool lightHeld, bool ventLHeld, bool ventRHeld);
+    void TickLights(f32 dt, bool lightHeld, bool lightPressed,
+                    bool ventLHeld, bool ventRHeld);
     void DispatchAttack(i32 ch);  // being attacked by -> scare -> restart
     bool AdvanceCharStep(i32 ch); // one movement-graph node (false = conditions unmet)
     void RetreatChar(i32 ch);     // masked/light retreats

@@ -51,6 +51,22 @@ that game's own dump).
 > deliberate deviation from the dump is labelled as such in the code and in
 > the changelog.
 
+## Status (v2.162)
+
+**Latest changes (v2.162, brief):**
+
+- **The FNAF2 camera feeds are the dump's own rows now** (91 event
+  groups, generated from the dump) — the hand-written table had drifted
+  and picked the wrong feed in 26% of all states.
+- **The flashlight works on the cameras now** (the dump's groups 35-43),
+  and the golden Freddy's attack needs the light in the office.
+- **The vent (hall) lights follow the dump** (monitor down, mask open, BB
+  not at the desk) and the office shows the battery gauge + the REC dot.
+- Details: CHANGELOG v2.162.
+
+
+---
+
 ## Status (v2.161)
 
 **Latest changes (v2.161, brief):**

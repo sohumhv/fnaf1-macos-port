@@ -3,6 +3,59 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.162 — the FNAF2 audit: the camera feeds, the flashlight, the hall lights
+
+- **The camera feeds are the dump's own rows now.** The feed picture (and
+  the office's hall views) is chosen by 91 event groups in the dump's
+  frame 3 — the groups that set the "Active 16" object's animation. The
+  port carried a hand-written transcription of them and it had drifted:
+  the "the character is NOT in the zone" branches were missing in cams
+  1/2/3/4/8, a few values were swapped (cam 1: 28 and 51), and the rows
+  for a character standing in the office (61/69/74) and for the two vent
+  lights (37/38/47/53/61/69/74/82/83) were missing entirely. A
+  random-state comparison put the two tables apart in **26% of all
+  states** — a quarter of the camera feeds were the wrong picture. The
+  rows are now generated from the dump (`tools/offline/gen_f2scene.py` →
+  `include/FNaF2Scene.h`, 91 rows) and evaluated in order — the LAST
+  matching row wins, the CTF event system's rule. The generated table
+  was checked against the dump over 50,000 random states: no differences.
+- **The flashlight works on the cameras now.** The dump's groups 35-43
+  light it in the office (g35) AND on the camera feeds (g36 for viewing
+  > 0 except 10, g37 for viewing == 10) — the lit feeds are a different
+  picture, so the light is usable with the monitor up. The port blocked
+  it, so the "lit?" camera variants could never appear. The mask only
+  blocks the light in the office (g35 checks mask.alterable[0] == 0).
+- **The golden Freddy needs the OFFICE light.** The dump's g354 sets
+  the "viewing hall light" counter only while viewing == 0 (g353 clears
+  it every second) and g613 reads it — so the attack fires when the
+  flashlight is on in the office, not on the cameras.
+- **The "denied" click is the dump's:** the flashlight key is *pressed*
+  while BB is at the desk (g38) — not "held while anything blocks it".
+- **The vent (hall) lights follow the dump:** they work only with the
+  monitor DOWN (viewing == 0), the mask open and BB not at the desk
+  (g187/g190), and their lit hall views are now part of the scene table
+  (the left/right light groups g173-g183).
+- **The office shows the flashlight's battery** — the dump's layer-4
+  gauge (img 690 at (51,23)) and the "battery life" counter (@(39,37)),
+  both destroyed by the dump when the battery runs out (g172) — and the
+  camera view shows the dump's **REC** indicator (img 676 at (49,96),
+  shown while the monitor is up, g719).
+- **The dream's purple pan columns are drawn** (the dump's layer-0
+  objects 589/607/620/621 — the foreground gradient at both ends of the
+  2500 px strip) and the dream starts at the dump's scroll position:
+  the "follow screen" marker (1100,390) puts the viewport's top-left at
+  (588,6) — the old 738 was a guess.
+- **Known gaps (labeled in the code):** the low-battery behaviour
+  (g171's counter timer) is not modelled; the F2 beat test still fails
+  (it idles in the office, and FNAF2 kills an idle player — that has
+  been true since v2.149); the camera selection stays the console's
+  D-pad (the dump's mouse clicks on the map buttons).
+- Files: `tools/offline/gen_f2scene.py` + **new generated
+  `include/FNaF2Scene.h`** (add it to the .vcxproj by hand — ClInclude),
+  `src/FNaF2Game.cpp` + `include/FNaF2Game.h`, `src/FNaF2Render.cpp`,
+  `docs/FNAF2_MECHANICS.md`, `src/main.cpp` (banners v2.162) — the .vcxproj
+  is the user's.
+
 ## v2.161 — the SL wave-2 screens: the camera, the fades and the alpha
 
 - **Three Sister Location screens were black and now show their art.**

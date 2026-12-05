@@ -140,6 +140,55 @@ on Oct 31 (system date); BB laugh every 2 s at the desk; Mangle radio
 garble by location + 1 s noise barrage at the desk; popstatic during hall
 blur; With_S2 breathing at close-by.
 
+### The rows are generated (v2.162)
+
+The feed selection is 91 event groups (g44-g139 for the cams and the
+office, g173/g174/g175 and g181/g182/g183 for the two vent lights), and
+every row has the same shape:
+
+* "viewing" == N · "lit?" == N · the "random image" counter <cmp> N
+* a character COLLIDES (or - negated - does NOT collide) with a zone
+  object ("cam 01".."cam 12", "hall stage 1/2", "in office",
+  "got you box")
+* an object's alterable[0] <cmp> N (the golden, the sock puppet, the
+  "hall movement", the left/right vent light)
+
+The port used to carry a hand-written transcription of those groups and
+it had drifted: the "the character is NOT in the zone" branches were
+missing in cams 1/2/3/4/8, a few values were swapped (cam 1: 28 and 51)
+and the office rows for a character standing in the office (61/69/74)
+and for the vent lights (37/38/47/53/61/69/74/82/83) were not there at
+all.  A random-state comparison put the two tables apart in **26% of all
+states**.  The rows are now generated from the dump
+(`tools/offline/gen_f2scene.py` -> `include/FNaF2Scene.h`) and evaluated
+in order - the LAST matching row wins, the CTF event system's rule.  The
+generated table was checked against the dump over 50,000 random states:
+no differences.
+
+### The flashlight and the hall lights (v2.162)
+
+The dump's rules, as implemented now:
+
+* **g35-g43** - the flashlight is ON while the key is held and the
+  battery is alive, nobody is attacking and BB is not at the desk.  It
+  works in the office (g35) AND on the cameras (g36 for viewing > 0
+  except 10, g37 for viewing == 10) - the lit camera feeds are a
+  different picture, so the light is usable with the monitor up.  The
+  mask only blocks it in the office (g35 checks mask.alterable[0] == 0).
+* **g38** - the "denied" click: the flashlight key is PRESSED while BB
+  is at the desk.
+* **g170** - the battery drains 1 per frame while the light is on (also
+  on the cameras - g170 has no "viewing" condition).
+* **g354** - the "viewing hall light" counter (the office is lit) is
+  set only while viewing == 0; g353 clears it every second.  **g613** -
+  the golden attacks when that counter is 1, i.e. the flashlight has to
+  be on IN THE OFFICE.
+* **g187-g190** - the vent (hall) lights work only with the monitor
+  DOWN (viewing == 0), the mask open and BB not at the desk; g2/g3 clear
+  them when the monitor moves.  Their lit hall views are the scene rows
+  37/38/47/53/61/69/74/82/83 (the left/right light groups).
+
+
 ============================================================================
 6. CLOCK / NIGHT FLOW
 ============================================================================
