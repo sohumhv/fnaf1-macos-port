@@ -143,7 +143,45 @@ state is the last "mask come down" cell, img 88, full-screen),
   ready to move), L3 = attack animation.
 * **end/load/minigame 1-2**: L1 = the content, L2 = the Backdrop.
 
-## The port's draw order (the office) vs the dump
+## The layer audit (v2.164) — what is really on screen
+
+A pass over every layer of the office frame, instance by instance, against
+the port's draw calls. The rule that decides what is on screen is the
+object's **VisibleAtStart** flag plus the events:
+
+* the **purple blocks are NOT on screen**: the scroll arrows
+  ("scroll left/right" 63/34/35/87/36), the white/red/drop buttons
+  (122/122/127), the "button reset" (128), the "honk" (596), the "JJ"
+  (681), the "puppet in office" (185), the "mute call" (191) and the
+  "button reset" all carry **VisibleAtStart = FALSE** — they are the
+  author's click zones / leftovers (the purple art is the CTF zone
+  placeholder). The ctfak's own frame replay draws them anyway (it
+  ignores the flag for those), which is why its replay is a purple
+  screen; the port correctly leaves them out.
+* the office's **danger faces were in the wrong place**: the dump's
+  "danger 1" (objInfo 170) sits at **(918,632)** with 57x49 art
+  (animation 0 = [494,495] @ speed 5, animation 12 = [496,497] @
+  speed 20 — the angry face at a gauge <= 200); the port drew it at
+  (40,120) stretched to 220x220. The monitor's twin, "danger 2"
+  (objInfo 171, at **(884,449)**, 33x29 / 37x32 angry), is drawn on
+  **any** camera while the Puppet is loose in cam 11 (the dump's groups
+  511/512) — the port drew it only on cam 11 and without the animation.
+* the **Shadow Bonnie** (the dump's "RWQFSFASXC", objInfo 192, img 518 at
+  (-161,-345), 322x690) — the 1-in-a-million crash sprite — was in the
+  port's state but never drawn.
+* the **"press CTRL"** hint (objInfo 191's neighbour, img 594 at
+  (39,672)) is deliberately not drawn: it is the PC's keyboard prompt and
+  the console build has no Ctrl (labeled as a deviation).
+* the "chicalookatyou" (objInfo 159, img 186) is only created by a rare
+  event group (the mask's alterable == 99), so the port does not draw it.
+
+Everything else in the six layers is covered by the port: the panorama and
+its lit variants, the sconces, the mask/flip overlays, the desk (the fan,
+the plushies, the cupcake, the mic, the pumpkin), the map, the twelve cam
+buttons with their name plates, the bezel, the feed's noise patch, the
+static, the AM/night/hour HUD, the battery gauge and its counter, the REC
+dot, the music-box set and the danger faces.
+
 
 `FNaF2Render::RenderOffice` draws: the panorama (Active 16 anim 0 /
 lit variants) -> the layer-1 sprites (BB 221, the yellow bear 520, the

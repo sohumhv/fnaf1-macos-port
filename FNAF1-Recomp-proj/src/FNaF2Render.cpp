@@ -537,11 +537,31 @@ void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sce
         DrawCounterNat(game.GetBatteryLife(), kHudStrip, 39.0f, 37.0f, 0xFFFFFFFF);
     }
 
-    // v2.60: the office-side danger face ("danger 1", img_494/495, angry 496/497)
+    // v2.164: the dump's "press CTRL" hint (objInfo 191, img 594 at
+    // (39,672), visible at the frame start) is deliberately NOT drawn: it
+    // is the PC's keyboard prompt and the console build has no Ctrl
+    // (the flashlight is LB / the left shoulder here) - DEVIATION.
+    //
+    // v2.163: the office-side danger face ("danger 1", objInfo 170) — the
+    // dump's own instance: left/top (918,632), animation 0 = [494,495] at
+    // speed 5 (3 fps) and animation 12 = [496,497] at speed 20 (12 fps,
+    // the angry face at a gauge <= 200).  The port drew it at (40,120)
+    // stretched to 220x220 - the wrong corner and four times too big.
+    // Shown while the Puppet is loose in cam 11 and the box gauge is low
+    // (the dump's groups 508/509).
     if (game.IsMusicBoxDanger()) {
         const bool angry = game.GetMusicGauge() <= 200.0f;
-        Draw(angry ? 497 : 495, 40.0f, 120.0f, 220.0f, 220.0f, 0xFFFFFFFF);
+        const int fi = (int)(time * (angry ? 12.0f : 3.0f)) % 2;
+        Draw(angry ? (fi ? 497 : 496) : (fi ? 495 : 494),
+             918.0f, 632.0f, (f32)(angry ? 63 : 57), (f32)(angry ? 55 : 49),
+             0xFFFFFFFF);
     }
+
+    // v2.163: the SHADOW BONNIE (the dump's "RWQFSFASXC", objInfo 192,
+    // img 518 at left/top (-161,-345)) — the 1-in-a-million crash sprite
+    // that ends the app in 4 s.
+    if (game.GetShadowT() >= 0.0f)
+        DrawWorld(518, -161.0f, -345.0f, 322.0f, 690.0f, pan, 0xFFFFFFFF);
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
@@ -724,10 +744,19 @@ void FNaF2Render::RenderMonitor(const FNaF2Game& game, f32 time, f32 sinceSwitch
         int cell = (int)(game.GetMusicGauge() / 2000.0f * 21.0f);
         if (cell < 0) cell = 0; if (cell > 21) cell = 21;
         DrawNat(kGauge[cell], 292.0f, 590.0f, 0xFFFFFFFF);
-        if (game.IsMusicBoxDanger()) {
-            const bool angry = game.GetMusicGauge() <= 200.0f;
-            DrawNat(angry ? 490 : 308, 884.0f, 449.0f, 0xFFFFFFFF);
-        }
+    }
+    // v2.163: the MONITOR-side danger face ("danger 2", objInfo 171) at
+    // the dump's own point (884,449) — animation 0 = [307,308] at speed 5
+    // (3 fps), animation 12 = [489,490] at speed 20 (12 fps, the angry
+    // face at a gauge <= 200).  The dump shows it on ANY camera while
+    // the Puppet is loose in cam 11 and the box gauge is low (groups
+    // 511/512) — the port drew it only on cam 11 and without the
+    // animation.
+    if (game.IsMusicBoxDanger()) {
+        const bool angry = game.GetMusicGauge() <= 200.0f;
+        const int fi = (int)(time * (angry ? 12.0f : 3.0f)) % 2;
+        DrawNat(angry ? (fi ? 490 : 489) : (fi ? 308 : 307),
+                884.0f, 449.0f, 0xFFFFFFFF);
     }
 
     // v2.66: the FNAF2 monitor shows no text in the original — no cam

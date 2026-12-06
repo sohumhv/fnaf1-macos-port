@@ -3,6 +3,35 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.164 — the FNAF2 layer audit: the danger faces, the Shadow Bonnie
+
+- **A pass over every layer of the FNAF2 office frame** (six layers, 184
+  instances) against the port's draw calls — what is on screen is decided
+  by the object's **VisibleAtStart** flag plus the events, and the audit
+  settled three things:
+  - the **purple blocks are not on screen**: the scroll arrows, the
+    white/red/drop buttons, the "button reset", the "honk", the "JJ"
+    and the "mute call" all carry VisibleAtStart = FALSE (they are the
+    author's click zones — the ctfak's own replay draws them anyway,
+    which is why its replay is a purple screen). The port correctly
+    leaves them out.
+  - the office's **danger faces were in the wrong corner and four times
+    too big**: the dump's "danger 1" sits at (918,632) with 57x49 art
+    (the angry pair at a gauge <= 200); the port drew it at (40,120)
+    stretched to 220x220. The monitor's twin "danger 2" at (884,449) is
+    now drawn on any camera while the Puppet is loose in cam 11 (the
+    dump's groups 511/512), with the dump's animation.
+  - the **Shadow Bonnie** (the dump's "RWQFSFASXC", img 518) — the
+    1-in-a-million crash sprite — was in the port's state but never
+    drawn; it is now.
+- The dump's "press CTRL" hint stays undrawn on purpose (the console
+  build has no Ctrl — the flashlight is LB); it is labeled as a
+  deviation now.
+- The findings are written up in `docs/FNAF2_LAYERS.md` (the layer
+  audit section).
+- Files: `src/FNaF2Render.cpp`, `docs/FNAF2_LAYERS.md`, `src/main.cpp`
+  (banners v2.164) — all existing, nothing for the .vcxproj.
+
 ## v2.163 — the F2 desk stays, the F1 camera flash gets a setting
 
 - **The FNAF2 desk no longer disappears.** The office view is LAYERED in
