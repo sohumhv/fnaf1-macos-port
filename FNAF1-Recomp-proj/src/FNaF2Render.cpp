@@ -312,12 +312,27 @@ void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sce
             const i32 s = FNaF2Game::SceneValueImg(sceneValue);
             if (s > 0) img = s;
         }
-        // v2.102: the scene cells are the SAME 1600x768 panorama as the
-        // dark office (the dump's 'Active 16' animation cells), so they
-        // have to scroll with the room — drawn un-panned they showed the
+        // v2.163: the cell is drawn at its NATURAL size — in the CTF
+        // runtime an Active takes the size of its current animation
+        // frame, and the dump's cells are not all the panorama: the
+        // office states are 1600x768 panoramas, but the left hall light's
+        // cell (img 85) is 1024x768 — the viewport's size.  The port
+        // stretched every cell to 1600 px, so the hall light smeared the
+        // picture across the office ("the lights looked mixed up").
+        f32 w = 1600.0f, h = 768.0f;
+        char sn[32];
+        Snprintf(sn, sizeof(sn), "img_%d", img);
+        PakLoadedTexture* t = m_pak->FindTexture(sn);
+        if (t && t->texture && t->origWidth > 0 && t->origHeight > 0) {
+            w = (f32)t->origWidth;
+            h = (f32)t->origHeight;
+        }
+        // v2.102: the scene cells are the SAME panorama as the dark
+        // office (the dump's 'Active 16' animation cells), so they have
+        // to scroll with the room — drawn un-panned they showed the
         // panorama's left edge, i.e. "another office" pasted over the one
         // the player is looking at.
-        DrawWorld(img, 0.0f, 0.0f, 1600.0f, 768.0f, pan, worldCol);
+        DrawWorld(img, 0.0f, 0.0f, w, h, pan, worldCol);
     }
 
     // v2.74: the dump's frame 3 groups 749-751 — the "lights" (img 507) and

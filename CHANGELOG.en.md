@@ -17,6 +17,14 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   group 49); a new INI keeps them on — the user checked the original:
   the desk does not lose its plushies. The port's fresh-install default
   is now "on" (`Progress::FreshF2`), while the wipe still clears them.
+- **The FNAF2 hall lights work now** — the dump's left/right light rows
+  (the scene values 37/38 and the rest) are part of the generated scene
+  table, so the hall light shows its own picture instead of nothing.
+- **The FNAF2 scene cells are drawn at their natural size.** In the CTF
+  runtime an Active takes the size of its current animation frame, and
+  the dump's cells are not all the panorama: 50 of them are 1600x768 and
+  29 are 1024x768 (the viewport). The port stretched every cell to
+  1600 px, so the hall light smeared its picture across the office.
 - **The FNAF1 camera-switch flash is a separate setting.** The original
   draws the 9-frame white burst at full brightness (the dump's flash
   object is opaque) — harsh on a TV. It is softer by default (50%) and
