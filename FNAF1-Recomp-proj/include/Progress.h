@@ -114,7 +114,11 @@ public:
                           // not write it either
         bool c[10];       // c1..c10 challenge flags
     };
-    static void ResetF2(GameProgressF2& p);
+    static void ResetF2(GameProgressF2& p);   // the wipe (the dump's frame 1
+                                           // group 49: every flag back to 0)
+    static void FreshF2(GameProgressF2& p);   // v2.163: a FRESH install —
+                                           // the same, but the desk
+                                           // plushies are ON (c1..c10)
     static bool LoadF2(GameProgressF2& p);      // false = no/fresh save
     static bool SaveF2(const GameProgressF2& p);
     static void WipeF2();                       // the title X-hold wipe

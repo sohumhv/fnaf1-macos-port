@@ -113,7 +113,8 @@ public:
     // triggers, sound test, achievement tools, console toggle, 17-frame list).
     void RenderDevMenu(int sel, int night, const char* animName,
                        const char* soundLabel, bool god, bool console,
-                       bool analogDoor, bool holdLights, int scottVisionPercent);
+                       bool analogDoor, bool holdLights, int scottVisionPercent,
+                       int camFlashPercent);   // v2.163: the flash's brightness
     // v2.17: full-screen scare flash (Golden Freddy / door window poses)
     void RenderScareFlash(int imgHandle, float elapsed);
     // v2.17: full-screen "IT'S ME" hallucination flicker (obj "Active 21")
@@ -124,6 +125,11 @@ public:
     void SetGoldenRoll(int r) { m_goldenRoll = r; }   // v2.142: the harness pins it
     int  GetFeedRoll() const { return m_feedRoll; }   // v2.142: alterable[5], 1..30 / s
     void SetGoldenFreddyInOffice(bool on); // slumped Golden Freddy (img 573) in the office
+    // v2.163: the camera-switch white flash's brightness, 0..100 (percent).
+    // The default (50) is the softened flash the user asked for; 100 is
+    // the original's full-brightness flash (the dump draws it opaque).
+    void SetCamFlashPercent(int p) { m_camFlashPercent = p; }
+    int  GetCamFlashPercent() const { return m_camFlashPercent; }
     // v2.53 (dump g43): while the ARM is live, CAM 2B always shows the
     // Golden poster. Fed by main's golden state machine.
     void SetGoldenPosterArmed(bool on)    { m_goldenPosterArmed = on; }
@@ -207,6 +213,7 @@ private:
     CfAnimTimer m_wipe;     // tablet-close dark wipe (obj 73, 11 frames)
     CfAnimTimer m_raise;    // v2.7.9: tablet raise (obj 68, 11 frames)
     int  m_prevCam;       // v2.7.9: cam of the last settled monitor frame (-1 none)
+    int  m_camFlashPercent;// v2.163: the camera-switch flash's brightness
     int  m_goldenRoll;    // v2.17: "random for pic" rolled on each monitor drop
     int  m_feedRoll;      // v2.142: Active 3's alterable[5], Random(30)+1 / 1 s
     f32  m_feedT;         // v2.142: that roll's 1 s timer

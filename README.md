@@ -332,6 +332,20 @@ FNaF1Module (active)   FNaF2Module   FNaF3Module   … (FNAF4/SL/UCN)
 | Sprite browser | LB+RB (in menus) |
 | Perspective tuner | L3+R3 (Y — reset knob) |
 
+### Video settings (v2.163)
+
+The **camera-switch white flash** is a separate setting — the original
+draws it at full brightness (the dump's flash object is opaque), which
+harsh on a TV. It is softer by default:
+
+* the DEV menu (Start+B) → "Camera switch flash [ NN% ]" — ← / → change it
+  in steps of 10 (0 = off, 100 = the original's full brightness);
+* `dev.ini` next to the XEX: `camflash=40` (0..100 percent) — the value
+  is read at boot, so it survives a restart.
+
+The setting only scales the flash; the flash's frames and timing stay
+the dump's (the 9-frame burst at speed 70).
+
 ## Asset pipeline (CTFAK-CPP)
 
 Tool: **[ctfak-cpp](https://github.com/Sergey004/ctfak-cpp)** — a clean-room

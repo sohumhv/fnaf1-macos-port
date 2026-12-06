@@ -10,6 +10,9 @@
  *   holdlights=1   lights as a hold button (LB/RB held)
  *   browser=1      sprite browser (LB+RB in the menu)
  *   tuner=1        perspective tuner (L3+R3)
+ *   camflash=50    the camera-switch white flash, in percent (0..100) —
+ *                  the default is 50 (the original's full-brightness flash
+ *                  is harsh on a TV); 100 = the original's look
  *
  * EVERY flag has its code default, and the config only ever CHANGES what
  * it names: a key that is not in the file — or whose value is not
@@ -29,12 +32,16 @@
 struct DevIniFlags {
     // -1 = not set (keep the code default), 0 = off, 1 = on
     int console, devmenu, god, analog, holdlights, browser, tuner;
+    // v2.163: the camera-switch flash's brightness, 0..100 (percent);
+    // -1 = not set (keep the code default)
+    int camflash;
     DevIniFlags() {
         console = devmenu = god = analog = holdlights = browser = tuner = -1;
+        camflash = -1;
     }
     bool Any() const {
         return console >= 0 || devmenu >= 0 || god >= 0 || analog >= 0 ||
-               holdlights >= 0 || browser >= 0 || tuner >= 0;
+               holdlights >= 0 || browser >= 0 || tuner >= 0 || camflash >= 0;
     }
 };
 
@@ -71,6 +78,27 @@ static void DevSetFlag(DevIniFlags& f, const char* key, int value) {
     else if (DevStrEqNoCase(key, "tuner"))      f.tuner      = value;
 }
 
+// a numeric value (the camera flash's percent) - returns -1 when the
+// text is not a number
+static int DevParseInt(const char* v) {
+    while (*v == ' ' || *v == '\t') ++v;
+    if (!*v) return -1;
+    int sign = 1;
+    if (*v == '-') { sign = -1; ++v; }
+    else if (*v == '+') { ++v; }
+    if (!*v) return -1;
+    int n = 0;
+    for (; *v; ++v) {
+        if (*v == ' ' || *v == '\t') break;
+        if (*v < '0' || *v > '9') return -1;
+        n = n * 10 + (*v - '0');
+        if (n > 1000) return -1;
+    }
+    while (*v == ' ' || *v == '\t') ++v;
+    if (*v) return -1;                       // trailing junk
+    return sign * n;
+}
+
 // Parses ONE line (the line is trimmed in place). Returns true when a
 // known key with an understood value was applied; false when the line is
 // a comment, a section header, malformed, or names an unknown key/value
@@ -99,6 +127,13 @@ static bool DevIniParseLine(char* line, DevIniFlags& out) {
     while (ke > key && (ke[-1] == ' ' || ke[-1] == '\t')) { --ke; *ke = '\0'; }
     while (*val == ' ' || *val == '\t') ++val;
     if (!key[0]) return false;
+    // v2.163: the numeric keys first (the camera flash's percent)
+    if (DevStrEqNoCase(key, "camflash")) {
+        const int n = DevParseInt(val);
+        if (n < 0 || n > 100) return false;  // an unknown value — keep the default
+        out.camflash = n;
+        return true;
+    }
     const int v = DevParseBool(val);
     if (v < 0) return false;                // an unknown value — keep the default
     DevSetFlag(out, key, v);

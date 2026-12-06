@@ -123,7 +123,8 @@ bool FNaF2Module::Load(AppServices& services) {
     Progress::GameProgressF2 p2;
     const bool hadSave = Progress::LoadF2(p2);
     if (!hadSave) {
-        Progress::ResetF2(p2);            // a fresh install: the intro
+        Progress::FreshF2(p2);            // a fresh install: the intro
+                                           // (v2.163: the desk is dressed)
     } else if (p2.cine < 1) {
         p2.cine = 1;                      // an existing save: the menu
     }

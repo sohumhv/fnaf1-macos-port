@@ -1123,6 +1123,10 @@ static i32  g_devSound = 0;       // sound-test index
 static bool g_devGod   = false;   // god mode
 static bool g_devAnalogDoor = false;   // v2.21: analog-door test feature (DEV toggle)
 static bool g_devHoldLights = false;   // v2.21: lights as hold-button (DEV toggle)
+// v2.163: the camera-switch white flash's brightness, 0..100 (percent).
+// The default is the softened 50% the user asked for; dev.ini can set it
+// (camflash=100 restores the original's full-brightness flash).
+static int  g_camFlashPercent = 50;
 
 static const char* const DEV_ANIM_NAMES[8] = { "Freddy", "Bonnie", "Chica", "Foxy", "Golden Freddy", "Bonnie (window)", "Chica (window)", "IT'S ME" };
 static const AnimatronicId DEV_ANIMS[4]    = { ANIM_FREDDY, ANIM_BONNIE, ANIM_CHICA, ANIM_FOXY };
@@ -1397,6 +1401,8 @@ static void ApplyDevIni() {
     if (g_devIni.holdlights >= 0) g_devHoldLights = (g_devIni.holdlights != 0);
     if (g_devIni.browser    >= 0) g_browserMode   = (g_devIni.browser    != 0);
     if (g_devIni.tuner      >= 0) g_tunerMode     = (g_devIni.tuner      != 0);
+    // v2.163: the camera flash's brightness (0..100 percent)
+    if (g_devIni.camflash   >= 0) g_camFlashPercent = g_devIni.camflash;
 }
 
 
@@ -1407,7 +1413,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.162 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.163 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1426,13 +1432,13 @@ int main(int argc, char* argv[]){
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.162 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.163 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
-        g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d",
+        g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
                              g_devIni.console, g_devIni.devmenu, g_devIni.god,
                              g_devIni.analog, g_devIni.holdlights,
-                             g_devIni.browser, g_devIni.tuner);
+                             g_devIni.browser, g_devIni.tuner, g_devIni.camflash);
     }
     // v2.97: the SMC Ring of Light is initialised when FNAF1 actually
     // starts (see the module branch in the main loop) — the boot selector
@@ -1543,6 +1549,8 @@ int main(int argc, char* argv[]){
     g_audio.Init();
     printf("BOOT: audio ok\n");
     g_render.Init(&g_batch,&g_text,&g_pak);
+    // v2.163: the camera-switch flash's brightness (dev.ini / the DEV menu)
+    g_render.SetCamFlashPercent(g_camFlashPercent);
     printf("BOOT: render init ok\n");
 
     MenuSystem menu;
@@ -1906,15 +1914,15 @@ int main(int argc, char* argv[]){
                                            DEV_ANIM_NAMES[g_devAnim],
                                            DEV_SOUNDS[g_devSound].label,
                                            g_devGod, g_showConsole, g_devAnalogDoor, g_devHoldLights,
-                                           g_scottVisionPercent);
+                                           g_scottVisionPercent, g_camFlashPercent);
                     FrameEnd();
                 }
             }
             Sleep(16); continue;
         }
         if(g_devMode){
-            if(gi.cameraUp)   { g_devSel = (g_devSel + 11) % 12; }
-            if(gi.cameraDown) { g_devSel = (g_devSel + 1) % 12; }
+            if(gi.cameraUp)   { g_devSel = (g_devSel + 12) % 13; }
+            if(gi.cameraDown) { g_devSel = (g_devSel + 1) % 13; }
             if(g_devSel == 1){
                 if(gi.cameraLeft)  { g_devNight--; if(g_devNight < 1) g_devNight = 1; }
                 if(gi.cameraRight) { g_devNight++; if(g_devNight > 7) g_devNight = 7; }
@@ -1927,6 +1935,11 @@ int main(int argc, char* argv[]){
             } else if(g_devSel == 11){
                 if(gi.cameraLeft)  { g_scottVisionPercent -= 5; if(g_scottVisionPercent < 0) g_scottVisionPercent = 0; }
                 if(gi.cameraRight) { g_scottVisionPercent += 5; if(g_scottVisionPercent > 100) g_scottVisionPercent = 100; }
+            } else if(g_devSel == 12){
+                // v2.163: the camera-switch flash's brightness
+                if(gi.cameraLeft)  { g_camFlashPercent -= 10; if(g_camFlashPercent < 0) g_camFlashPercent = 0; }
+                if(gi.cameraRight) { g_camFlashPercent += 10; if(g_camFlashPercent > 100) g_camFlashPercent = 100; }
+                g_render.SetCamFlashPercent(g_camFlashPercent);
             }
             if(gi.cameraToggle){   // A = run the selected action
                 switch (g_devSel) {
@@ -2017,7 +2030,7 @@ int main(int argc, char* argv[]){
                                        DEV_ANIM_NAMES[g_devAnim],
                                        DEV_SOUNDS[g_devSound].label,
                                        g_devGod, g_showConsole, g_devAnalogDoor, g_devHoldLights,
-                                       g_scottVisionPercent);
+                                       g_scottVisionPercent, g_camFlashPercent);
                 FrameEnd();
             }
             Sleep(16); continue;

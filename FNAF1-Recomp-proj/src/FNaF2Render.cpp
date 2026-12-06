@@ -286,40 +286,40 @@ void FNaF2Render::RenderTitle(const FNaF2Game& game, f32 time) {
 void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sceneValue) {
     if (!m_batch || !m_pak) return;
 
-    // v2.59: the scene selector drives the office view — dark office (35)
-    // keeps the panned world; any hall/lit view (36/73/93/97/84/76/50/55/56/
-    // 58/99) REPLACES the room image with its own full-frame art (the mask,
-    // static, sprites and HUD still draw on top).
-    bool hallView = false;
-    if (sceneValue != 35 && sceneValue != 0) {
-        const i32 img = FNaF2Game::SceneValueImg(sceneValue);
-        if (img > 0) {
-            char name[32];
-            Snprintf(name, sizeof(name), "img_%d", img);
-                PakLoadedTexture* t = m_pak->FindTexture(name);
-            if (t && t->texture) {
-                // v2.102: the scene cells are the SAME 1600x768 panorama as
-                // the dark office (the dump's 'Active 16' animation cells),
-                // so they have to scroll with the room — drawn un-panned
-                // they showed the panorama's left edge, i.e. "another
-                // office" pasted over the one the player is looking at.
-                DrawWorld(img, 0.0f, 0.0f, 1600.0f, 768.0f, pan, 0xFFFFFFFF);
-            }
-            hallView = true;
-        }
-    }
-
+    // v2.162: the office view is LAYERED, not swapped.  The dump's
+    // "Active 16" object (objInfo 80) is the room art: its animation 0 is
+    // the dark office (img 92) and the event-driven cells are the lit
+    // states (the flashlight, the hall, the vent lights).  Everything
+    // else in the frame is a SEPARATE object - the desk plushies and the
+    // fan are layer 1, the wall sconces are layer 0 - so they stay on
+    // screen whatever the room picture shows.  The port used to draw
+    // them only in the dark office, so the desk vanished the moment a
+    // light came on ("the desk disappeared").
+    //
     // v2.71: NO hand tint on the room. The dark-office look lives in the
     // dump's own art (the replay draws the frame with its stored
     // coefficients and the walls read clearly); lit states arrive as lit
-    // scene images through the hall-view branch above, and darkness ramps
-    // via the blackout mask below. The old 28% multiply double-darkened
-    // the already-dark art into mud (the "not the office" complaint).
+    // scene images, and darkness ramps via the blackout mask below. The
+    // old 28% multiply double-darkened the already-dark art into mud
+    // (the "not the office" complaint).
     const u32 worldCol = 0xFFFFFFFF;
-    if (!hallView) {
 
-    // layer 0 — the room
-    DrawWorld( 92,   0.0f,   0.0f, 1600.0f, 768.0f, pan, worldCol);  // bg
+    // layer 0 — the room: the dump's scene cell (the dark office or the
+    // lit state the selector picked).
+    {
+        i32 img = 92;                                  // the dark office
+        if (sceneValue != 35 && sceneValue != 0) {
+            const i32 s = FNaF2Game::SceneValueImg(sceneValue);
+            if (s > 0) img = s;
+        }
+        // v2.102: the scene cells are the SAME 1600x768 panorama as the
+        // dark office (the dump's 'Active 16' animation cells), so they
+        // have to scroll with the room — drawn un-panned they showed the
+        // panorama's left edge, i.e. "another office" pasted over the one
+        // the player is looking at.
+        DrawWorld(img, 0.0f, 0.0f, 1600.0f, 768.0f, pan, worldCol);
+    }
+
     // v2.74: the dump's frame 3 groups 749-751 — the "lights" (img 507) and
     // the desk pumpkin (img 503, layer 1) show ONLY on Oct 31 with the
     // camera down; every other date hides them. The port drew the lights
@@ -335,18 +335,20 @@ void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sce
     DrawWorld( 90, 105.0f, 361.0f,   92.0f, 141.0f, pan, 0xFFFFFFFF);// LEFT light button
     DrawWorld( 98, 1395.0f, 359.0f,  92.0f, 141.0f, pan, 0xFFFFFFFF);// RIGHT light button
 
-    // layer 1 — the desk (the plushie row, the fan, the mic).
-    // v2.113: the dump has VisibleAtStart = FALSE for every plushie (the
-    // fan is the only desk object that is up from the start). Each one is
-    // shown by a group that reads the "cupcake" object's alterable, which
-    // group 654 fills from the INI keys c1..c10:
+    // layer 1 — the desk (the plushie row, the fan, the mic).  These are
+    // separate objects in the dump, so they do NOT vanish when the room
+    // picture changes (v2.162).
+    // v2.113: the dump has VisibleAtStart = FALSE for every plushie. Each
+    // one is shown by a group that reads the "cupcake" object's alterable,
+    // which group 654 fills from the INI keys c1..c10:
     //   toy bonnie <- alterable[1] = c2      bonnie  <- alterable[2] = c3
     //   BB          <- alterable[3] = c4      foxy    <- alterable[4] = c5
     //   chica       <- alterable[5] = c6      freddy  <- alterable[6] = c7
     //   cupcake     <- alterable[7] = c8      mic     <- alterable[8] = c9
     //   golden fred <- alterable[9] = c10
-    // So on a fresh save (all the flags 0) the desk is BARE — the old
-    // build drew the whole row unconditionally.
+    // v2.162: the desk is dressed in the original — the fresh-save
+    // defaults are ON (the dump only turns them OFF when the save is
+    // wiped with Delete, frame 1 group 49).
     DrawWorld(293, 568.0f, 332.0f, 851.0f, 435.0f, pan, worldCol);   // table fan
     if (game.GetChallengeBeat(1))   // c2
         DrawWorld(608, 1038.0f, 476.0f, 117.0f, 172.0f, pan, worldCol);  // toy bonnie
@@ -377,7 +379,7 @@ void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sce
     // DrawWorld(..., pan) made them slide away with the office.
     DrawNat(119,   3.0f, 706.0f, worldCol);   // the mask button
     DrawNat( 95, 489.0f, 705.0f, worldCol);   // the panel button
-    }   // end of the panned room (skipped during hall views)
+
 
     // layer 2 — v2.112: office sprites from the encounter pipeline. Every
     // position and size below is the dump's own (FrameLayout of frame 3

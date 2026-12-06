@@ -480,6 +480,9 @@ GameRender::GameRender()
     m_raise.SetSpeed(50, 11, false);  // obj 68 tablet raise
     m_prevMonitor = false;
     m_prevCam = -1;        // v2.7.9: no settled monitor cam yet
+    // v2.163: the camera-switch flash's brightness (the default is the
+    // softened 50% the user asked for; dev.ini can set 0..100)
+    m_camFlashPercent = 50;
     m_goldenRoll = -1;     // v2.17: no "random for pic" roll yet
     m_feedRoll  = -1;      // v2.142: Active 3's alterable[5] not rolled yet
     m_feedT     = 0.0f;    // v2.142: the 1 s re-roll timer
@@ -693,13 +696,14 @@ void GameRender::DrawAchievementToast(const char* name, int gamerscore) {
 // v2.17 DEBUG/DEV menu — text-only debug screen (font atlas).
 void GameRender::RenderDevMenu(int sel, int night, const char* animName,
                                const char* soundLabel, bool god, bool console,
-                               bool analogDoor, bool holdLights, int scottVisionPercent) {
+                               bool analogDoor, bool holdLights, int scottVisionPercent,
+                               int camFlashPercent) {
     if (!m_text) return;
     m_text->DrawText(16, 10, "== DEV MENU ==  (B/Y close, DPad select, A run, L/R value)", 0xFFFFFF00);
 
     char line[128];
     int y = 38;
-    for (int i = 0; i < 12; ++i) {
+    for (int i = 0; i < 13; ++i) {
         const char* mark = (sel == i) ? "> " : "  ";
         if (i == 0)      Snprintf(line, sizeof(line), "%sGod mode: %s", mark, god ? "ON" : "OFF");
         else if (i == 1) Snprintf(line, sizeof(line), "%sJump to night [ %d ]", mark, night);
@@ -712,7 +716,8 @@ void GameRender::RenderDevMenu(int sel, int night, const char* animName,
         else if (i == 8) Snprintf(line, sizeof(line), "%sConsole: %s", mark, console ? "ON" : "OFF");
         else if (i == 9) Snprintf(line, sizeof(line), "%sAnalog doors: %s", mark, analogDoor ? "ON" : "OFF");
         else if (i == 10) Snprintf(line, sizeof(line), "%sHold lights: %s", mark, holdLights ? "ON" : "OFF");
-        else             Snprintf(line, sizeof(line), "%sScott Vision (Experimental): Deuteranomaly [ %d%% ]", mark, scottVisionPercent);
+        else if (i == 11) Snprintf(line, sizeof(line), "%sScott Vision (Experimental): Deuteranomaly [ %d%% ]", mark, scottVisionPercent);
+        else             Snprintf(line, sizeof(line), "%sCamera switch flash [ %d%% ]", mark, camFlashPercent);
         m_text->DrawText(16, y, line, (sel == i) ? 0xFFFFFFFF : 0xFF9A9A9A);
         y += 22;
     }
@@ -1403,7 +1408,12 @@ void GameRender::RenderCamera(const Game& game, bool phonePlaying) {
     // v2.7.8: white flash, layer 2 -- above static/REC (obj 42/43),
     // below the bezel (obj 50); one-shot 9 frames, then gone.
     if (m_flash.Active()) {
-        DrawFrame(FLASH_SEQ[m_flash.Frame()], 0.0f, 0.0f, 1280.0f, 720.0f, 0xFFFFFFFF);
+        // v2.163: the flash's brightness is a setting (the default 50%).
+        // The dump draws the flash opaque (the original's full-brightness
+        // burst); the setting scales it, so 100 = the original's look.
+        u32 fa = (u32)(((m_camFlashPercent < 0 ? 100 : m_camFlashPercent) * 255) / 100);
+        DrawFrame(FLASH_SEQ[m_flash.Frame()], 0.0f, 0.0f, 1280.0f, 720.0f,
+                  (fa << 24) | 0xFFFFFFu);
     }
 
     // Monitor bezel (object "frame" img_11)

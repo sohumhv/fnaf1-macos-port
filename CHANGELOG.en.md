@@ -3,6 +3,33 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.163 — the F2 desk stays, the F1 camera flash gets a setting
+
+- **The FNAF2 desk no longer disappears.** The office view is LAYERED in
+  the dump: the room picture is one object ("Active 16" — its animation 0
+  is the dark office, the event-driven cells are the lit states), while
+  the plushies, the fan and the wall sconces are SEPARATE objects on
+  layers 1/0. The port drew them only in the dark office, so the whole
+  desk vanished the moment a light came on. They are drawn in every
+  office state now.
+- **A fresh FNAF2 save has its desk dressed.** The dump only writes the
+  INI keys c1..c10 as 0 when the save is erased with Delete (frame 1,
+  group 49); a new INI keeps them on — the user checked the original:
+  the desk does not lose its plushies. The port's fresh-install default
+  is now "on" (`Progress::FreshF2`), while the wipe still clears them.
+- **The FNAF1 camera-switch flash is a separate setting.** The original
+  draws the 9-frame white burst at full brightness (the dump's flash
+  object is opaque) — harsh on a TV. It is softer by default (50%) and
+  can be changed in two places: the DEV menu (Start+B) → "Camera switch
+  flash [ NN% ]" (← / →, steps of 10) and `dev.ini` next to the XEX:
+  `camflash=40` (0..100 percent, read at boot). 100 restores the
+  original's look; the flash's frames and timing stay the dump's.
+- Files: `src/FNaF2Render.cpp`, `src/FNaF2Game.cpp`, `src/Progress.cpp` +
+  `include/Progress.h`, `src/AppModules.cpp`, `src/GameRender.cpp` +
+  `include/GameRender.h`, `include/DevIni.h`, `src/main.cpp` (banners
+  v2.163), `README.md` + `README.ru.md` — all existing, nothing for the
+  .vcxproj.
+
 ## v2.162 — the FNAF2 audit: the camera feeds, the flashlight, the hall lights
 
 - **The camera feeds are the dump's own rows now.** The feed picture (and

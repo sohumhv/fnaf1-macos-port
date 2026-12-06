@@ -149,7 +149,9 @@ void FNaF2Game::ResetToTitle() {
     m_allAre20 = false;
     m_combo1987 = false;
     m_beat7 = false;
-    for (i32 i = 0; i < 10; ++i) m_cFlags[i] = false;
+    // v2.163: the desk plushies are ON in a fresh game (the INI's c1..c10
+    // default to 1 — the dump only clears them when the save is erased)
+    for (i32 i = 0; i < 10; ++i) m_cFlags[i] = true;
     m_rareRoll = 0;
     m_scratchT = 0.0f;
     m_dreamPan = 0.0f;

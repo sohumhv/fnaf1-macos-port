@@ -686,10 +686,27 @@ void Progress::ResetF2(GameProgressF2& p) {
     for (i32 i = 0; i < 10; ++i) p.c[i] = false;
 }
 
+// v2.163: a FRESH install — the same as the wipe, but the desk plushies
+// are ON.  The dump only writes c1..c10 = 0 when the save is erased
+// (frame 1, group 49); a new INI keeps the desk dressed (the user
+// checked the original: the desk does not lose its plushies).
+void Progress::FreshF2(GameProgressF2& p) {
+    ResetF2(p);
+    for (i32 i = 0; i < 10; ++i) p.c[i] = true;
+}
+
 bool Progress::LoadF2(GameProgressF2& p) {
     ResetF2(p);
     FILE* f = StorageOpen("freddy2", "rb", false);
-    if (!f) return false;
+    if (!f) {
+        // v2.162: a FRESH save (no INI file yet) — the desk is dressed:
+        // the dump's plushie flags c1..c10 default to ON (the game only
+        // writes them as 0 when the save is wiped with Delete, frame 1
+        // group 49).  The user checked the original: the desk does not
+        // lose its plushies.
+        for (i32 i = 0; i < 10; ++i) p.c[i] = true;
+        return false;
+    }
     char buf[128];
     bool inSection = false;
     bool any = false;
