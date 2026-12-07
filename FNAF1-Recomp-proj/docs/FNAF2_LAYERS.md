@@ -196,6 +196,64 @@ draws layer 4's feed/map/labels, then layer 5's screen-fixed UI, and
 the mask/flash overlays last — matching the dump's L4 < L5 < L6 order.
 
 
+## The layer audit, part two (v2.165) — every other frame
+
+The same pass over the remaining 26 frames. The rule that settles a
+position is the **left/top** column of the dump's `FrameLayout` (the
+stored position MINUS the object's hotspot): every instance is drawn with
+its image's top-left corner there. The dump's own `FrameReplay` PNGs
+confirm it — a template match of every instance against its replay lands
+on the left/top (not on the stored hotspot) for every static frame.
+
+What was wrong:
+
+* **frame 0 "Frame 17"** (the legal splash): the banner (574, 535x121)
+  is drawn at **(285,285)**; the port used the stored hotspot (268,278)
+  and drew it 17 px left / 7 px up.
+* **frame 1 "title"**: "Active 9" (631, the "press and hold delete" line)
+  sits at **(335,736)**; the port used (334,732).
+* **frame 5 "next day"**: the whole 6 AM plate was in the wrong place —
+  the roll cell (297 and its siblings, 57x86) belongs at **(387,320)**
+  and the AM plate (295, 179x84) at **(506,321)**. The port drew them at
+  the stored hotspots (415,363)/(595,363) — up to **89 px** off.
+* **frames 14/15 "error" / "error 2"**: the "IT'S ME" strip (628) is at
+  **(24,17)** and the small one (630) at **(33,19)**; the port used the
+  hotspots (20,16)/(30,12).
+* **frame 12 "customize"**: the five TOP name plates (575/348/349/350/
+  351) are at the layout's left/top (79,232), (264,234), (451,234),
+  (651,237), (866,240); the port used the stored positions, 2-3 px left
+  and 7-9 px up. The BOTTOM row's hotspot values are junk (hotX ~ -519),
+  so its left/top would park the plates at x 595..1335 — half a screen
+  off — and there the stored position IS the spot.
+* **frames 20/21/22 "end" / "load"**: the loading bars are the dump's own
+  art at the dump's own size — "bar" (678/661, 1076x72) at **(-17,52)**
+  and "bar 2" (680/672, 1076x176) at **(-17,124)**. The port drew them
+  squashed to 40 px tall, 300/420 px down. Frame 22 ("load", the rare
+  post-night app-end) has its OWN bars (661/672) plus the little
+  "Active" (679, 140x23) at **(20,722)** — the port reused frame 20's
+  art there.
+* **frame 13 "dream"**: the night's guests are drawn at full size — the
+  yellow bear (624, 724x768) at **(1156,0)** and the Puppet (626,
+  510x718) at **(1915,50)** (the dump's replay matches both exactly).
+  The port drew them as 220x300 / 260x420 thumbnails anchored on the
+  stored hotspot. The slumped pair (609/615/592 and 614/613/617) are
+  FULL 1024x768 canvases at **(-116,-1)** and **(1668,-1)**; the port
+  squeezed them into 400x460 boxes.
+* **frame 19 "8bit"**: the room's border is EIGHT pieces, not four
+  stretched strips — "Backdrop 2" (639, 310x88) twice per horizontal
+  edge and "Backdrop 3" (640, 102x134) twice per vertical edge. The port
+  stretched one 310 px strip across the whole 1024 px top and squashed a
+  102x134 corner into 30x570.
+* **frame 7 "wait"** was missing entirely: it is the app's FIRST frame
+  (a 40x40 icon, 366, at (958,703)) and it jumps to frame 0 after
+  100 ms. The port now opens on it and falls through to the disclaimer.
+
+Still open (labeled in the code): the 8-bit hub's FURNITURE is drawn at
+about a third of the dump's size (the tables 90x60 instead of 355x220,
+the stage 190x100 instead of 626x386) — the per-room prop POSITIONS are
+the dump's per-room "create" events and are not modelled yet; the
+8-bit minigame's own play is still a simplified stand-in.
+
 ## The camera feeds — every cam, every cell (Active 16, v2.145)
 
 The feeds are **baked into Active 16's animation cells**: one anim per

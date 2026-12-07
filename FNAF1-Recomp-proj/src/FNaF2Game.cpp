@@ -92,7 +92,11 @@ void FNaF2Game::SfxStop(const char* s) { if (audio.stop) audio.stop(s); }
 void FNaF2Game::ChVol(i32 ch, i32 vol) { if (audio.channelVolume) audio.channelVolume(ch, vol); }
 
 void FNaF2Game::ResetToTitle() {
-    m_screen = SCR_DISCLAIMER;
+    // v2.165: the app starts on the dump's frame 7 "wait" (a 40x40 icon
+    // in the bottom-right corner) and jumps to frame 0 "Frame 17" (the
+    // disclaimer) after 100 ms.  The port used to open on the
+    // disclaimer directly.
+    m_screen = SCR_WAIT;
     // v2.76: a fresh boot starts with no running transition (frame 0 has no
     // fade-in in the dump — only a 1010 ms fade-OUT when it leaves)
     m_fade.Init();
@@ -1240,6 +1244,16 @@ void FNaF2Game::Tick(f32 dt, const FNaF2Inputs& in) {
     }
 
     switch (m_screen) {
+        case SCR_WAIT:
+            // v2.165: the dump's frame 7 "wait" — group 1 is a 100 ms timer
+            // that jumps to frame 0, group 2 a 1000 ms safety jump.  The
+            // frame is otherwise empty (one 40x40 icon).
+            m_cardT += dt;
+            if (m_cardT >= 0.1f) {
+                m_cardT = 0.0f;                 // the disclaimer's own clock
+                RequestScreen(SCR_DISCLAIMER);
+            }
+            break;
         case SCR_DISCLAIMER:
             m_cardT += dt;
             // v2.74: the dump's frame 0 advance is a one-shot 2000 ms (the

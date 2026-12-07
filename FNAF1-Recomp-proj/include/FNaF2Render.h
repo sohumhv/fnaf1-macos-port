@@ -59,6 +59,7 @@ public:
     void DrawFade(f32 alpha);
 
     // ---- v2.62: the rest of the dump's frame flow + the minigames ----
+    void RenderWait();                           // v2.165: frame 7 (the boot icon)
     void RenderAd();                             // frame 8: the newspaper
     void RenderCard(const FNaF2Game& game);      // frame 2: the night card
     void RenderStatic();                         // frame 4
@@ -72,7 +73,9 @@ public:
     void RenderEightBit(const FNaF2Game& game);  // frame 19: SAVETHEM
     void RenderMgLoad();                         // frame 21
     void RenderMinigame(const FNaF2Game& game);  // frames 23/24/25
-    void RenderEndBars();                        // frames 20/22
+    void RenderEndBars();
+    // v2.164: frame 22's own bars (the rare post-night app-end loader)
+    void RenderRareExitBars();                        // frames 20/22
 
 private:
     // pak texture by handle, FNAF2 frame coords (1024x768 -> 1280x720 full-stretch)

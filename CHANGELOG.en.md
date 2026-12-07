@@ -3,6 +3,53 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.165 — the FNAF2 layer audit, part two: every other frame
+
+- **The same layer pass over the remaining 26 frames of FNAF2.** The
+  rule that settles a position is the dump's `FrameLayout` **left/top**
+  column (the stored position MINUS the object's hotspot) — and the
+  dump's own `FrameReplay` PNGs confirm it: a template match of every
+  instance against its replay lands on the left/top, not on the stored
+  hotspot. Seven screens were drawn wrong:
+  - **the "next day" screen was up to 89 px off** — the 6 AM roll cell
+    belongs at (387,320) and the AM plate at (506,321); the port used
+    the stored hotspots (415,363)/(595,363).
+  - **the legal splash banner** (574) is drawn at (285,285); the port
+    drew it 17 px left / 7 px up at the hotspot.
+  - the "IT'S ME" strip (628) at (24,17) and the small error strip (630)
+    at (33,19) — the port used the hotspots.
+  - the title's "press and hold delete" line (631) at (335,736).
+  - the **customize screen's top name plates** at their left/top (the
+    bottom row's hotspot values are junk in the dump — hotX ~ -519 — so
+    there the stored position is the right one).
+  - the **loading bars** of frames 20/21/22 at the dump's own size and
+    spot: "bar" (678/661, 1076x72) at (-17,52) and "bar 2" (680/672,
+    1076x176) at (-17,124) — the port drew them 40 px tall, 300/420 px
+    down. Frame 22 (the rare post-night app-end) has its OWN bars plus
+    the little "Active" (679) at (20,722); the port reused frame 20's.
+  - the **dream cutscene's guests** are drawn at full size: the yellow
+    bear (624, 724x768) at (1156,0) and the Puppet (626, 510x718) at
+    (1915,50); the port drew them as 220x300 / 260x420 thumbnails, and
+    squeezed the slumped pair (full 1024x768 canvases) into 400x460
+    boxes.
+- **The 8-bit hub's border is eight pieces, not four stretched strips**:
+  "Backdrop 2" (639, 310x88) twice per horizontal edge and "Backdrop 3"
+  (640, 102x134) twice per vertical edge.
+- **Frame 7 "wait" now exists** — it is the app's FIRST frame (a 40x40
+  icon at (958,703)) and it jumps to the disclaimer after 100 ms; the
+  port opened straight on the disclaimer.
+- The findings are written up in `docs/FNAF2_LAYERS.md` (the layer
+  audit, part two).
+- Still open (labeled in the code): the 8-bit hub's furniture is still
+  drawn at about a third of the dump's size — the per-room prop
+  positions are the dump's per-room "create" events and are not
+  modelled yet.
+- Files: `src/FNaF2Render.cpp`, `src/FNaF2Game.cpp`, `include/FNaF2Game.h`,
+  `include/FNaF2Render.h`, `src/AppModules.cpp`,
+  `docs/FNAF2_LAYERS.md`, `src/main.cpp` (banners v2.165) — all existing,
+  nothing for the .vcxproj. (The local offline beat test got one more
+  boot step — it lives in the git-ignored `tools/offline` folder.)
+
 ## v2.164 — the FNAF2 layer audit: the danger faces, the Shadow Bonnie
 
 - **A pass over every layer of the FNAF2 office frame** (six layers, 184

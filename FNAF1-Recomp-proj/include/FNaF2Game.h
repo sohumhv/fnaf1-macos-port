@@ -231,7 +231,10 @@ public:
         SCR_MG2 = 22,        // frame 24: GIVE GIFTS, GIVE LIFE
         SCR_MG3 = 23,        // frame 25: Foxy's party
         SCR_ENDBARS = 24,    // frame 20: black + bars after the chain
-        SCR_RAREEXIT = 25    // frame 22: rare post-night app-end loader
+        SCR_RAREEXIT = 25,   // frame 22: rare post-night app-end loader
+        SCR_WAIT = 26        // v2.165: frame 7 "wait" — the app's FIRST
+                             // frame (a 40x40 icon at (958,703)); it jumps
+                             // to frame 0 after 100 ms
     };
 
     // characters (being attacked by ids: 1..9, 12 — dump G421-449)

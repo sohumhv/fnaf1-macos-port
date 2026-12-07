@@ -273,6 +273,7 @@ void FNaF2Module::Tick(f32 dt) {
 
 void FNaF2Module::Render() {
     switch (m_game.GetScreen()) {
+        case FNaF2Game::SCR_WAIT:      m_render.RenderWait(); break;
         case FNaF2Game::SCR_DISCLAIMER: m_render.RenderDisclaimer(m_game); break;
         case FNaF2Game::SCR_TITLE:      m_render.RenderTitle(m_game, m_time); break;
         case FNaF2Game::SCR_AD:         m_render.RenderAd(); break;
@@ -302,7 +303,7 @@ void FNaF2Module::Render() {
         case FNaF2Game::SCR_MG2:
         case FNaF2Game::SCR_MG3:        m_render.RenderMinigame(m_game); break;
         case FNaF2Game::SCR_ENDBARS:    m_render.RenderEndBars(); break;
-        case FNaF2Game::SCR_RAREEXIT:   m_render.RenderEndBars(); break;
+        case FNaF2Game::SCR_RAREEXIT:   m_render.RenderRareExitBars(); break;
     }
     // v2.104: the 4:3 pillarbox bars (the original window is 1024x768) —
     // painted over everything the screen drew outside the content area.

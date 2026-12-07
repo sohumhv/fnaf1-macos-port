@@ -149,14 +149,28 @@ int FNaF2Render::StaticFrame(f32 time) const {
     return kFrames[(int)(time / period) % 6];
 }
 
+// ---- the boot frame (frame 7 "wait") --------------------------------------
+// v2.165: the app's FIRST frame — one 40x40 icon (img 366) in the bottom-
+// right corner at (958,703), then a jump to frame 0 after 100 ms.  The
+// port opened straight on the disclaimer.
+void FNaF2Render::RenderWait() {
+    DrawNat(366, 958.0f, 703.0f, 0xFFFFFFFF);
+
+    DrawBars();          // v2.104: the 4:3 pillarbox bars
+}
+
 // ---- disclaimer (frame 0 "Frame 17"): black + white mono warning ----
 void FNaF2Render::RenderDisclaimer(const FNaF2Game& game) {
     // frame 0 "Frame 17": the dump draws ONE centered banner (Backdrop
-    // img 574, 535x121 at (268,278), hot (-17,-7)); its String child sits
-    // off-screen in the export and is never moved — the legal splash IS
-    // the banner (the old debug-font paragraphs were invented).
+    // img 574, 535x121); its String child sits off-screen in the export
+    // and is never moved — the legal splash IS the banner (the old
+    // debug-font paragraphs were invented).
+    // v2.165: the banner's DRAWN corner is the layout's left/top
+    // (285,285) — the stored position (268,278) is the object's HOTSPOT
+    // (hot -17,-7).  The dump's replay confirms it: the banner sits at
+    // (285,285), the port drew it 17 px left / 7 px up.
     (void)game;
-    Draw(574, 268.0f, 278.0f, 535.0f, 121.0f, 0xFFFFFFFF);
+    Draw(574, 285.0f, 285.0f, 535.0f, 121.0f, 0xFFFFFFFF);
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
@@ -275,7 +289,9 @@ void FNaF2Render::RenderTitle(const FNaF2Game& game, f32 time) {
     // the frame_1 "Active 6" instance; the old debug-font (c) line is gone).
     // The "Demo" tag (img_487) stays hidden in the full game (DEMO? == 0).
     DrawNat(294,  26.0f, 738.0f, 0xFFFFFFFF);   // v2.102: dump left/top
-    DrawNat(631, 334.0f, 732.0f, 0xFFFFFFFF);
+    // v2.165: "Active 9" (631) is drawn at the layout's left/top
+    // (335,736) — the port used the stored hotspot (334,732).
+    DrawNat(631, 335.0f, 736.0f, 0xFFFFFFFF);
     DrawNat(253, 790.0f, 735.0f, 0xFFFFFFFF);
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
@@ -839,14 +855,18 @@ void FNaF2Render::RenderStatic() {
 void FNaF2Render::RenderNextDay(const FNaF2Game& game) {
     // frame 5: the "5 -> 6" roll IS in application.json (objInfo 224 anim 0,
     // 18 cells @ speed 10 = 6 fps = 3 s), ending on the "6"; the AM plate
-    // (295 @ 595,363) sits beside it. The crowd cheer rides the anim end.
+    // (295) sits beside it. The crowd cheer rides the anim end.
+    // v2.165: BOTH are drawn at the layout's left/top — the roll cell at
+    // (387,320) and the plate at (506,321).  The port used the stored
+    // hotspot positions (415,363)/(595,363) and was 28-89 px off; the
+    // dump's own replay puts the plate at (506,321).
     static const i32 kRoll[18] = { 297, 297, 297, 290, 300, 302, 304, 309, 309,
                                    309, 309, 309, 433, 336, 335, 427, 364, 432 };
-    Draw(295, 595.0f, 363.0f, 179.0f, 84.0f, 0xFFFFFFFF);
+    Draw(295, 506.0f, 321.0f, 179.0f, 84.0f, 0xFFFFFFFF);
     int fi = (int)(game.GetCardTimer() * 6.0f);          // speed 10 -> 6 fps
     if (fi < 0) fi = 0;
     if (fi > 17) fi = 17;                                // hold the last cell
-    Draw(kRoll[fi], 415.0f, 363.0f, 57.0f, 86.0f, 0xFFFFFFFF);
+    Draw(kRoll[fi], 387.0f, 320.0f, 57.0f, 86.0f, 0xFFFFFFFF);
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
@@ -878,13 +898,17 @@ void FNaF2Render::RenderDream(const FNaF2Game& game, f32 time) {
     DrawWorld(619, -74.0f, -50.0f, 1200.0f, 900.0f, pan, 0xFFFFFFFF);
     // the slumped pair — dump anims 0 = [609,615,592] / [614,613,617] @
     // speed 50 (30 fps); the port drew one static cell of each.
+    // v2.165: the two cells are FULL-SIZE 1024x768 canvases drawn at the
+    // layout's left/top — Bonnie at (-116,-1), Chica at (1668,-1).  The
+    // port squeezed them into 400x460 boxes anchored on the stored
+    // hotspot, so the figures were half the size and misplaced.
     {
         static const int kBonnie[3] = { 609, 615, 592 };
         static const int kChica[3]  = { 614, 613, 617 };
         const f32 period = 100.0f / 50.0f / 60.0f;      // speed 50 -> 30 fps
         const int fi = (int)(time / period) % 3;
-        DrawWorld(kBonnie[fi], 243.0f, 300.0f, 400.0f, 460.0f, pan, 0xFFFFFFFF);
-        DrawWorld(kChica[fi], 2348.0f, 300.0f, 400.0f, 460.0f, pan, 0xFFFFFFFF);
+        DrawWorld(kBonnie[fi], -116.0f, -1.0f, 1024.0f, 768.0f, pan, 0xFFFFFFFF);
+        DrawWorld(kChica[fi], 1668.0f, -1.0f, 1024.0f, 768.0f, pan, 0xFFFFFFFF);
     }
     // v2.162: the dream's PURPLE pan columns — the dump's layer-0 objects
     // "pan left" (589), "pan left 2" (607), "right pan 2" (621) and "pan
@@ -896,13 +920,17 @@ void FNaF2Render::RenderDream(const FNaF2Game& game, f32 time) {
     DrawWorld(607, -128.0f,  -92.0f, 642.0f, 1086.0f, pan, 0xFFFFFFFF);
     DrawWorld(621, 1988.0f, -106.0f, 516.0f, 1086.0f, pan, 0xFFFFFFFF);
     DrawWorld(620,  760.0f, -144.0f, 266.0f, 1086.0f, pan, 0xFFFFFFFF);
+    // v2.165: the night's guest is drawn at the dump's own size and place
+    // — the golden Freddy (624, 724x768) at (1156,0) and the Puppet
+    // (626, 510x718) at (1915,50); the dump's replay matches both
+    // exactly (the port drew them as 220x300 / 260x420 thumbnails).
     if (game.GetNight() == 4)
-        DrawWorld(624, 1514.0f, 340.0f, 220.0f, 300.0f, pan, 0xFFFFFFFF);  // golden Freddy
+        DrawWorld(624, 1156.0f, 0.0f, 724.0f, 768.0f, pan, 0xFFFFFFFF);  // golden Freddy
     if (game.GetNight() == 5) {
         // the Puppet slides toward the anchor (dump groups 26/27)
-        const f32 px = 2170.0f - pan;
+        const f32 px = 1915.0f - pan;
         if (px > -300.0f && px < 1330.0f)
-            DrawWorld(626, 2170.0f, 330.0f, 260.0f, 420.0f, pan, 0xFFFFFFFF);
+            DrawWorld(626, 1915.0f, 50.0f, 510.0f, 718.0f, pan, 0xFFFFFFFF);
     }
     m_batch->EndSceneCapture();
     s_rawCapture = false;
@@ -953,11 +981,14 @@ void FNaF2Render::RenderDream(const FNaF2Game& game, f32 time) {
 void FNaF2Render::RenderError(bool second) {
     // dump frame 14 "error" / frame 15 "error 2": the Active object carries a
     // SMALL white-on-black TEXT strip (img 628 = 105x19, "IT'S ME"; img 630 =
-    // 43x13) at the frame's instance point (20,16) / (30,12).
+    // 43x13).
     // v2.75 BUG FIX: the port drew them at 512x384 — a ~5x / ~12x stretch
     // (the user's "IT'S ME was stretched" report).
-    if (second) Draw(630, 30.0f, 12.0f, 43.0f, 13.0f, 0xFFFFFFFF);
-    else        Draw(628, 20.0f, 16.0f, 105.0f, 19.0f, 0xFFFFFFFF);
+    // v2.165: the strips are drawn at the layout's left/top — (24,17) and
+    // (33,19).  The port used the stored hotspot (20,16)/(30,12); the
+    // dump's replay confirms the left/top corners.
+    if (second) Draw(630, 33.0f, 19.0f, 43.0f, 13.0f, 0xFFFFFFFF);
+    else        Draw(628, 24.0f, 17.0f, 105.0f, 19.0f, 0xFFFFFFFF);
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
@@ -1005,14 +1036,17 @@ void FNaF2Render::RenderCustomize(const FNaF2Game& game) {
         DrawCounterNat(game.GetCustomAI(i), kAIStrip, kNumX[i], kNumY[i], tint);
     }
     // v2.68: the ten NAME plates (backdrop strips 575/348/349/350/351 +
-    // 353/354/355/356/573). They are Backdrop-type objects — the dump's
-    // left/top for the bottom row is junk (hotX ~ -519 parks them past the
-    // frame edge; the frame replay visibly misplaces them); Backdrop cells
-    // sit at plain x,y and those match the icon columns. Backdrops take no
-    // ink effects in the runtime — always full white, no selection tint.
+    // 353/354/355/356/573). They are Backdrop-type objects.
+    // v2.165: the TOP row is drawn at the layout's left/top (the dump's
+    // replay confirms it: the plates sit 1-3 px right and 7-9 px below
+    // the stored position).  The BOTTOM row's hotspot values are junk
+    // (hotX ~ -519), so its left/top would park the plates at x 595..1335
+    // — half a screen off; there the stored x,y (under the toy icons) is
+    // the real spot.  Backdrops take no ink effects in the runtime —
+    // always full white, no selection tint.
     static const struct { int img; f32 x, y; } kNames[10] = {
-        { 575,  76, 225 }, { 348, 262, 227 }, { 349, 450, 227 },
-        { 350, 648, 228 }, { 351, 864, 231 },
+        { 575,  79, 232 }, { 348, 264, 234 }, { 349, 451, 234 },
+        { 350, 651, 237 }, { 351, 866, 240 },
         { 353,  76, 479 }, { 354, 260, 485 }, { 355, 452, 487 },
         { 356, 630, 489 }, { 573, 818, 483 },
     };
@@ -1072,11 +1106,19 @@ void FNaF2Render::RenderEightBit(const FNaF2Game& game) {
     // frame 19 SAVETHEM: the fixed-screen room re-dressed per grid cell
     const FNaF2MgState& mg = game.Mg();
     Draw(636, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-    // the border walls (dump: 639/640 strips on all four edges)
-    Draw(639,  -2.0f,  -8.0f, 1024.0f, 84.0f, 0xFFFFFFFF);
-    Draw(639,  -2.0f, 680.0f, 1024.0f, 84.0f, 0xFFFFFFFF);
-    Draw(640,  -2.0f,  80.0f, 30.0f, 570.0f, 0xFFFFFFFF);
-    Draw(640, 926.0f,  79.0f, 30.0f, 570.0f, 0xFFFFFFFF);
+    // v2.165: the border walls are EIGHT dump pieces, not four stretched
+    // strips: "Backdrop 2" (639, 310x88) twice per horizontal edge and
+    // "Backdrop 3" (640, 102x134) twice per vertical edge (the dump's
+    // frame-19 layout).  The port stretched one 310 px strip across the
+    // whole 1024 px top and squashed a 102x134 corner into 30x570.
+    DrawNat(639,   -2.0f,  -8.0f, 0xFFFFFFFF);   // top-left
+    DrawNat(639,  714.0f,  -8.0f, 0xFFFFFFFF);   // top-right
+    DrawNat(639,   -2.0f, 680.0f, 0xFFFFFFFF);   // bottom-left
+    DrawNat(639,  716.0f, 682.0f, 0xFFFFFFFF);   // bottom-right
+    DrawNat(640,   -2.0f,  80.0f, 0xFFFFFFFF);   // left-top
+    DrawNat(640,   -2.0f, 550.0f, 0xFFFFFFFF);   // left-bottom
+    DrawNat(640,  926.0f,  79.0f, 0xFFFFFFFF);   // right-top
+    DrawNat(640,  926.0f, 550.0f, 0xFFFFFFFF);   // right-bottom
     // the per-room dressing (v2.148: the dump's frame-19 groups, table
     // driven — the old hard-coded room lists were wrong for two rooms)
     const i32 h = mg.h, v = mg.v;
@@ -1145,10 +1187,13 @@ void FNaF2Render::RenderEightBit(const FNaF2Game& game) {
 }
 
 void FNaF2Render::RenderMgLoad() {
-    // frame 21: black + the two loading bars
+    // frame 21 "load": the dump's own art — the CRT backdrop (636) on
+    // layer 1 and the two loading bars on layer 0: "bar" (678, 1076x72) at
+    // (-17,52) and "bar 2" (680, 1076x176) at (-17,124).  The port drew
+    // the bars squashed to 40 px tall and 300/420 px down.
     Draw(636, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-    Draw(678, 0.0f, 300.0f, 1076.0f, 40.0f, 0xFFFFFFFF);
-    Draw(680, 0.0f, 420.0f, 1076.0f, 40.0f, 0xFFFFFFFF);
+    Draw(678, -17.0f, 52.0f, 1076.0f, 72.0f, 0xFFFFFFFF);
+    Draw(680, -17.0f, 124.0f, 1076.0f, 176.0f, 0xFFFFFFFF);
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
@@ -1354,10 +1399,24 @@ void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
 }
 
 void FNaF2Render::RenderEndBars() {
-    // frames 20/22: black + the two CRT bars
+    // frame 20 "end": the same art as the loader (the CRT backdrop 636
+    // and the two bars 678/680) at the dump's own spots.
     Draw(636, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-    Draw(678, 0.0f, 300.0f, 1076.0f, 40.0f, 0xFFFFFFFF);
-    Draw(680, 0.0f, 420.0f, 1076.0f, 40.0f, 0xFFFFFFFF);
+    Draw(678, -17.0f, 52.0f, 1076.0f, 72.0f, 0xFFFFFFFF);
+    Draw(680, -17.0f, 124.0f, 1076.0f, 176.0f, 0xFFFFFFFF);
+
+    DrawBars();          // v2.104: the 4:3 pillarbox bars
+}
+
+void FNaF2Render::RenderRareExitBars() {
+    // frame 22 "load" (the rare post-night app-end): its own bars — the
+    // dump's "bar" is img 661 (1076x72) at (-17,52), "bar 2" is img 672
+    // (1076x176) at (-17,124) and the little "Active" img 679 (140x23)
+    // sits at (20,722).  The port drew frame 20's bars here.
+    Draw(636, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+    Draw(661, -17.0f, 52.0f, 1076.0f, 72.0f, 0xFFFFFFFF);
+    Draw(672, -17.0f, 124.0f, 1076.0f, 176.0f, 0xFFFFFFFF);
+    DrawNat(679, 20.0f, 722.0f, 0xFFFFFFFF);
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
