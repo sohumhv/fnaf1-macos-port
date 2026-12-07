@@ -34,8 +34,12 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   `docs/ARCHITECTURE.md`, `src/main.cpp` (banners v2.167).
 - (The local offline beat test also learned to step FRAME BY FRAME for
   FNAF3/FNAF4 — their logic is frame-based, so the old 70 s ticks
-  advanced one frame and the tests hung on night 1. It lives in the
-  git-ignored `tools/offline` folder.)
+  advanced one frame and the tests hung on night 1. They now play the
+  retro-scenes walk (FNAF3) and leave the house scenes (FNAF4) and
+  report where they stop instead of hanging. They still FAIL: an idle
+  player does not survive FNAF3/FNAF4's nights — surviving those needs
+  a real player AI (the phantoms, the doors, the minigames). The test
+  lives in the git-ignored `tools/offline` folder.)
 
 ## v2.166 — FNAF2: the death restarts the night, the mask hides the HUD
 
