@@ -3,6 +3,36 @@
 Заметки «что уже есть» и «что осталось». Версии соответствуют тегам в
 комментариях кода (`v2.8`, `v2.14`, …, `v2.32`) и историческим заметкам.
 
+## v2.167 — у каждой игры свой файл модуля
+
+- **`src/AppModules.cpp` больше не дом для всех игр.** Адаптеры
+  (классы AppModule) разъехались по своим играм — ровно как это уже
+  было у FNaFWorldModule / FuryRageModule / FIS2Module:
+  - `src/FNaF2Module.cpp` + `include/FNaF2Module.h`
+  - `src/FNaF3Module.cpp` + `include/FNaF3Module.h`
+  - `src/FNaF4Module.cpp` + `include/FNaF4Module.h`
+  - `src/SLModule.cpp` + `include/SLModule.h`
+
+  `include/AppModules.h` теперь объявляет только адаптер FNAF1 (стадия
+  1) и подключает четыре новых заголовка; `src/AppModules.cpp` держит
+  адаптер FNAF1 (сама игра на стадии 1 живёт в main.cpp).
+- **Игровая логика, которая жила в модуле, уехала в игру:** панорама
+  офиса FNAF2 (это дамповская позиция скролла по 1600-пиксельной
+  панораме) и ночной звонок («call 1b»..«call 6b», дамповские группы
+  596-601) теперь в `FNaF2Game`; звонок идёт через канальный крючок
+  игры, то есть на дамповском канале 21.
+- **Файлы, которые надо добавить в .vcxproj руками** (проект ведёт
+  пользователь): `src\FNaF2Module.cpp`, `src\FNaF3Module.cpp`,
+  `src\FNaF4Module.cpp`, `src\SLModule.cpp` как ClCompile и (только для
+  IDE) `include\FNaF2Module.h`, `include\FNaF3Module.h`,
+  `include\FNaF4Module.h`, `include\SLModule.h` как ClInclude. Без
+  четырёх .cpp сборка на Xbox не слинкует модули.
+- Файлы: `src/AppModules.cpp`, `src/FNaF2Module.cpp`, `src/FNaF3Module.cpp`,
+  `src/FNaF4Module.cpp`, `src/SLModule.cpp`, `include/AppModules.h`,
+  `include/FNaF2Module.h`, `include/FNaF3Module.h`, `include/FNaF4Module.h`,
+  `include/SLModule.h`, `src/FNaF2Game.cpp`, `include/FNaF2Game.h`,
+  `docs/ARCHITECTURE.md`, `src/main.cpp` (баннеры v2.167).
+
 ## v2.166 — FNAF2: смерть перезапускает ночь, маска прячет HUD
 
 - **Смерть теперь перезапускает ночь НА МЕСТЕ, как в дампе.** Группы

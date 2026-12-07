@@ -3,6 +3,36 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.167 — every game gets its own module file
+
+- **`src/AppModules.cpp` is no longer the home of every game.** The
+  per-game AppModule adapters moved into their own files, the same shape
+  FNaFWorldModule / FuryRageModule / FIS2Module already had:
+  - `src/FNaF2Module.cpp` + `include/FNaF2Module.h`
+  - `src/FNaF3Module.cpp` + `include/FNaF3Module.h`
+  - `src/FNaF4Module.cpp` + `include/FNaF4Module.h`
+  - `src/SLModule.cpp` + `include/SLModule.h`
+
+  `include/AppModules.h` now declares only the FNAF1 stage-1 adapter
+  and pulls in the four new headers; `src/AppModules.cpp` keeps the
+  FNAF1 adapter (the game itself still runs from main.cpp at stage 1).
+- **The game logic that lived in the module moved into the game:**
+  FNAF2's office pan (the dump's scroll position over the 1600-px
+  panorama) and the night phone call ("call 1b".."call 6b", the dump's
+  groups 596-601) are now in `FNaF2Game` — the call goes through the
+  game's channel hook, so it plays on the dump's channel 21.
+- **Files to add to the .vcxproj by hand** (the project file is
+  user-managed): `src\FNaF2Module.cpp`, `src\FNaF3Module.cpp`,
+  `src\FNaF4Module.cpp`, `src\SLModule.cpp` as ClCompile, and (for the
+  IDE only) `include\FNaF2Module.h`, `include\FNaF3Module.h`,
+  `include\FNaF4Module.h`, `include\SLModule.h` as ClInclude. Without
+  the four .cpp files the Xbox build fails to link the modules.
+- Files: `src/AppModules.cpp`, `src/FNaF2Module.cpp`, `src/FNaF3Module.cpp`,
+  `src/FNaF4Module.cpp`, `src/SLModule.cpp`, `include/AppModules.h`,
+  `include/FNaF2Module.h`, `include/FNaF3Module.h`, `include/FNaF4Module.h`,
+  `include/SLModule.h`, `src/FNaF2Game.cpp`, `include/FNaF2Game.h`,
+  `docs/ARCHITECTURE.md`, `src/main.cpp` (banners v2.167).
+
 ## v2.166 — FNAF2: the death restarts the night, the mask hides the HUD
 
 - **The death now restarts the night IN PLACE, like the dump.** The

@@ -117,6 +117,10 @@ void FNaF2Game::ResetToTitle() {
     m_beat5 = false;
     m_beat6 = false;
     m_phoneMuted = false;
+    // v2.167: the pan + the phone call live in the game now
+    m_pan = 288.0f;      // the centre of the 0..576 pan range
+    m_callDone = false;
+    m_callT = 0.0f;
     // v2.74: the dashboard's date. The dump's frame 3 groups 748-751 read
     // the system date into the global counters "day"/"month" and show the
     // Halloween dressing (the "lights" img 507 and the desk "pumpkin"
@@ -208,6 +212,11 @@ void FNaF2Game::InitNightState() {
     // all AI zeroed then scheduled (g517+).
     m_timeOfNight = 12;
     m_amClock = 0.0f;
+    // v2.167: the frame reload puts the view back on the office's middle
+    // and restarts the phone call's clock (the call itself is one-shot per
+    // night — the dump's "play voice N" counters are global).
+    m_pan = 288.0f;
+    m_callT = 0.0f;
     m_batteryMax  = kBatteryByNight[NightIdx(m_night)];
     m_batteryLife = m_batteryMax;
     m_litQ = 0;
@@ -264,6 +273,9 @@ void FNaF2Game::InitNightState() {
 }
 
 void FNaF2Game::StartNight(i32 night) {
+    // v2.167: a new night -> the phone calls again (the dump keeps one
+    // "play voice N" counter per night number, and they are global).
+    m_callDone = false;
     // v2.76: the switch to the night card is deferred while the current
     // screen fades out (the dump's per-frame STDT/FADE) — the night's state
     // and the card's dwell start WITH the card, not during the fade.
@@ -1090,6 +1102,29 @@ void FNaF2Game::TickOffice(f32 dt, const FNaF2Inputs& in) {
     // on the monitor, the fan is the other way round.
     if (m_viewing == 0) { ChVol(3, 0);  ChVol(6, 40); }
     else               { ChVol(3, 70); ChVol(6, 25); }
+
+    // v2.167: the office pan follows the stick (the dump's scroll
+    // position over the 1600-px panorama) and the night phone call plays
+    // ~2 s into the office — both used to live in the module.
+    m_pan += in.lookDir * 480.0f * dt;              // ~480 px/s pan speed
+    if (m_pan < 0.0f)   m_pan = 0.0f;
+    if (m_pan > 576.0f) m_pan = 576.0f;
+    if (!m_callDone) {
+        m_callT += dt;
+        if (m_callT >= 2.0f) {
+            // v2.33 (the module) — the dump's night gates ("play voice N"
+            // counters) are collapsed into the night number here; no mute
+            // in FNAF2. The sample now goes through the game's channel
+            // hook (the dump's channel 21).
+            static const char* const kCall[7] = {
+                "", "snd_call 1b", "snd_call 2b", "snd_call 3b",
+                "snd_call 4b", "snd_call 5b", "snd_call 6b"
+            };
+            const i32 n = m_night < 1 ? 1 : (m_night > 6 ? 6 : m_night);
+            Sfx(kCall[n], false, 21, 100);
+            m_callDone = true;
+        }
+    }
 
     // v2.133: the MONITOR FLIP — the dump's "flip animation" (objInfo 97,
     // raised) and "flip down" (objInfo 98) objects. The dump CREATES the

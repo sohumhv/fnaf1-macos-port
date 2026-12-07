@@ -80,6 +80,27 @@ class AppModule {
 
 ## Что у каждой игры своё (модуль)
 
+**v2.167 — у каждой игры свой файл модуля.** Адаптеры (классы
+AppModule) разъехались по играм, как у них уже было у FNaF World /
+Fury's Rage / Freddy in Space 2:
+
+| игра | игра/рендер | адаптер (модуль) |
+|---|---|---|
+| FNAF1 | `Game`/`GameRender` в main.cpp | `src/AppModules.cpp` (стадия 1) |
+| FNAF2 | `FNaF2Game`/`FNaF2Render` | `src/FNaF2Module.cpp` + `include/FNaF2Module.h` |
+| FNAF3 | `FNaF3Game`/`FNaF3Render` | `src/FNaF3Module.cpp` + `include/FNaF3Module.h` |
+| FNAF4 | `FNaF4Game`/`FNaF4Render` | `src/FNaF4Module.cpp` + `include/FNaF4Module.h` |
+| SL | `SLGame`/`SLRender` | `src/SLModule.cpp` + `include/SLModule.h` |
+| FNaF World | `FNaFWorldGame`/`FNaFWorldRender` | `src/FNaFWorldModule.cpp` |
+| Fury's Rage | `FuryRageGame`/`FuryRageRender` | `src/FuryRageModule.cpp` |
+| Freddy in Space 2 | `FIS2Game`/`FIS2Render` | `src/FIS2Module.cpp` |
+
+`include/AppModules.h` теперь только объявляет FNAF1-модуль и
+подключает заголовочные файлы остальных адаптеров. Игровая логика,
+которую раньше держал модуль, уехала в игру: панорама офиса FNAF2 и
+ночной звонок («call 1b»..«call 6b», дамповские группы 596-601) живут
+в `FNaF2Game` (у звонка теперь дамповский канал 21).
+
 | | FNAF1 | FNAF2 | FNAF3 |
 |---|---|---|---|
 | Экран офиса | 1600×720, панорама+Perspective.mfx | 1600×768, панорама, БЕЗ фонарика нет | 2000×768, панорама шире |

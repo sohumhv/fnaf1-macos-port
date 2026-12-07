@@ -320,6 +320,10 @@ public:
     f32    GetFlipT()           const { return m_flipT; }
     f32    GetMusicBox()        const { return m_musicGauge; }   // 0..2000
     i32    GetViewing()         const { return m_viewing; }
+    // v2.167: the office pan (the dump's scroll position over the 1600-px
+    // panorama) and the night phone call moved OUT of the module and into
+    // the game, where they belong.
+    f32    GetPan()             const { return m_pan; }
     i32    GetOptionSelected()  const { return m_optionSelected; }
     i32    GetCustomRow()       const { return m_customRow; }   // v2.74
     i32    GetOptionCount()     const { return m_optionCount; }
@@ -494,6 +498,12 @@ private:
     bool   m_beat5;            // 6th Night visible
     bool   m_beat6;            // Custom Night visible
     bool   m_phoneMuted;
+    // v2.167: the office pan (0..576 over the 1600-px panorama) and the
+    // phone call (the dump's "call <night>b" two seconds into the office,
+    // once per night — the module used to own both).
+    f32    m_pan;
+    bool   m_callDone;
+    f32    m_callT;
     i32    m_optionSelected;
     f32    m_cardT;
     // v2.166: the card came back from the rare1 screen (dump frame 18) —
