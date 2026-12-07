@@ -3,6 +3,45 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.166 — FNAF2: the death restarts the night, the mask hides the HUD
+
+- **The death now restarts the night IN PLACE, like the dump.** The
+  office's groups 451-458 all end with
+  `DO Game act #2 (Jump to frame) -> frame 3 "Frame 1"` — the scare is
+  followed by the OFFICE FRAME RELOADING (12 AM again, the same night,
+  the positions and the battery re-initialised). The port used to leave
+  the office for the "gameover" face screen and the title; in the dump
+  frame 6 is only reachable from the night card's fallback edge (frame
+  2's group 11), and that is the door to the 8-bit chain. The card's
+  rare1 round-trip (frame 18 -> frame 2) now falls into the face screen
+  exactly like the dump, so the 8-bit hub stays reachable.
+- **The HUD disappears while the Freddy mask is up.** Group 196 hides
+  the night counter, the "night text", the "time of the night" counter
+  and the "AM" art while `mask.alterable[0] != 0`; group 185 hides the
+  battery counter and the battery gauge; groups 167/184 hide the two
+  flip buttons. The mask art only covers the lower two thirds of the
+  screen, so the clock and the battery stayed readable through the mask.
+- **The low battery is what the dump says it is.** Group 171 sets a
+  200 ms timer on the "battery life" counter while the charge is in
+  1..500 — and NO group listens to that timer anywhere in the dump's
+  events (the ctfak runtime does not implement counter timers either),
+  so in the original it has no visible effect. The real low-charge
+  rules are the HUD ones, and those are now implemented.
+- **The FNAF2 beat test plays the game instead of idling in it** — it
+  holds the mask when somebody enters the office and winds the music
+  box on cam 11 (frame by frame; the old test stepped 70 s at a time
+  and skipped the whole danger window, so it died every time). It now
+  finishes all six nights and reaches the paycheck and the pink slip:
+  `beat f2` reports "F2 FINISHABLE".
+- Frame 26 "demo end" is dead in the retail build (its only route is
+  gated on the "DEMO?" counter, which no group ever writes), so the
+  port does not carry it.
+- Files: `src/FNaF2Game.cpp`, `src/FNaF2Render.cpp`, `include/FNaF2Game.h`,
+  `docs/FNAF2_MECHANICS.md`, `src/main.cpp` (banners v2.166) — all
+  existing, nothing for the .vcxproj. (The local offline beat test got
+  the night-playing loop — it lives in the git-ignored `tools/offline`
+  folder.)
+
 ## v2.165 — the FNAF2 layer audit, part two: every other frame
 
 - **The same layer pass over the remaining 26 frames of FNAF2.** The

@@ -408,8 +408,16 @@ void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sce
     // button" img 95 @ left 489, top 705) — layer 4 is the screen-fixed UI
     // layer, so they must NOT scroll with the room panorama. The old
     // DrawWorld(..., pan) made them slide away with the office.
-    DrawNat(119,   3.0f, 706.0f, worldCol);   // the mask button
-    DrawNat( 95, 489.0f, 705.0f, worldCol);   // the panel button
+    //
+    // v2.166: the dump hides BOTH buttons while the Freddy mask is up:
+    // group 167 (mask.alterable[0] != 0) hides the panel button and
+    // group 184 (mask.alterable[0] > 0) hides the mask button; groups
+    // 156/157 show them again once the mask is down and the monitor is
+    // in the office.
+    if (game.GetMaskState() == 0) {
+        DrawNat(119,   3.0f, 706.0f, worldCol);   // the mask button
+        DrawNat( 95, 489.0f, 705.0f, worldCol);   // the panel button
+    }
 
 
     // layer 2 — v2.112: office sprites from the encounter pipeline. Every
@@ -532,7 +540,14 @@ void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sce
     // = [101,124,126,131,146,147,149,150,167,169,170,171,172,173]
     // (alphabet 0-9-+.e). The monitor sits on the same layer above them, so
     // these read only in the office view.
-    {
+    //
+    // v2.166: the dump hides the WHOLE HUD while the Freddy mask is up:
+    // group 196 (mask.alterable[0] != 0) hides the night counter, the
+    // "night text", the "time of the night" counter and the "AM" art,
+    // and group 185 hides the battery counter + the battery gauge.  The
+    // mask art only covers the lower two thirds of the screen, so
+    // without those rules the clock stayed readable through the mask.
+    if (game.GetMaskState() == 0) {
         static const int kHudStrip[14] = { 101, 124, 126, 131, 146, 147, 149,
                                            150, 167, 169, 170, 171, 172, 173 };
         DrawNat(120, 863.0f, 34.0f, 0xFFFFFFFF);                    // "Night"
@@ -545,8 +560,18 @@ void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sce
     // v2.162: the FLASHLIGHT BATTERY gauge (the dump's layer 4: the
     // "Active 22" art img_690 @(51,23) and the "battery life" counter
     // @(39,37)).  The dump destroys both when the battery runs out
-    // (group 172), so they vanish with the last bar.
-    if (game.GetBatteryLife() > 0) {
+    // (group 172), so they vanish with the last bar — and while the mask
+    // is up (group 185, see above).
+    //
+    // v2.166 (the low battery): the dump's group 171 sets a 200 ms timer on
+    // the "battery life" counter while the mask is down and the battery is
+    // in 1..500 (group 193 stops it again above 500).  NO group listens to
+    // that timer — the counter's timer condition never appears in the
+    // dump's event list — and the ctfak runtime does not implement counter
+    // timers either, so in the original this timer has NO visible effect.
+    // The port therefore models it as what it is: a no-op, and the battery
+    // HUD follows the dump's real visibility rules (groups 172/185).
+    if (game.GetBatteryLife() > 0 && game.GetMaskState() == 0) {
         static const int kHudStrip[14] = { 101, 124, 126, 131, 146, 147, 149,
                                            150, 167, 169, 170, 171, 172, 173 };
         DrawNat(690, 51.0f, 23.0f, 0xFFFFFFFF);

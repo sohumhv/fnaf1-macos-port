@@ -496,6 +496,12 @@ private:
     bool   m_phoneMuted;
     i32    m_optionSelected;
     f32    m_cardT;
+    // v2.166: the card came back from the rare1 screen (dump frame 18) —
+    // then the card's own fallback (frame 2's group 11) sends the game to
+    // the "gameover" face screen (frame 6), which is the door to the
+    // 8-bit hub (frame 19, 1/1000).  That is the dump's only route into
+    // the 8-bit chain, and the death no longer provides one.
+    bool   m_cardAfterRare;
     f32    m_time;
     f32    m_aiRollT;          // 5 s opportunity timer
     f32    m_boxRollT;         // 1 s box-race timer

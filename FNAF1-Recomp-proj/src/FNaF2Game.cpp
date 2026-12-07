@@ -145,6 +145,7 @@ void FNaF2Game::ResetToTitle() {
     m_nightNext = 1;
     m_levelSave = 1;
     m_bootRare = 0;
+    m_cardAfterRare = false;   // v2.166: the card's fallback edge
     m_cine = 0;
     m_turn = 0;
     m_doingCustom = 0;
@@ -266,6 +267,7 @@ void FNaF2Game::StartNight(i32 night) {
     // v2.76: the switch to the night card is deferred while the current
     // screen fades out (the dump's per-frame STDT/FADE) — the night's state
     // and the card's dwell start WITH the card, not during the fade.
+    m_cardAfterRare = false;   // v2.166: a normal card -> the office
     RequestScreen(SCR_NIGHTSTART, night);
 }
 
@@ -1165,10 +1167,24 @@ void FNaF2Game::TickOffice(f32 dt, const FNaF2Inputs& in) {
         };
         const i32 aid = (m_attacker >= 0 && m_attacker < 13) ? m_attacker : 0;
         if (m_scareT >= kScareDur[aid]) {
-            RequestScreen(SCR_GAMEOVER);
-            m_cardT = 0.0f;
+            // v2.166: the DEATH route is the dump's, not the old guess.
+            // The office's groups 451-458 all end with
+            //   DO Game act #2 (Jump to frame) -> frame 3 "Frame 1"
+            // — the office frame RELOADS, so the night restarts IN PLACE
+            // (the hour back to 12, the positions re-initialised, the
+            // battery and the box full again).  The old build left the
+            // office for the "gameover" face screen (frame 6) and the
+            // title; in the dump frame 6 is only reachable from the
+            // night card (frame 2's groups 11/12) — the face screen is
+            // the card's fallback, not the death.
             m_scareT = -1.0f;
             m_attacker = 0;
+            m_cardT = 0.0f;
+            m_scratchT = 0.0f;
+            ResetNightInPlace();          // the dump's frame 3 -> frame 3
+            // the scare's own sound/effect cleanup
+            SfxStop("snd_Xscream3");
+            SfxStop("snd_Xscream2");
         }
         return;
     }
@@ -1348,6 +1364,12 @@ void FNaF2Game::Tick(f32 dt, const FNaF2Inputs& in) {
             m_cardT += dt;
             if (m_cardT >= 2.6f) {
                 if (m_rareRoll == 1) { RequestScreen(SCR_RARE3); m_scratchT = 0.0f; }
+                // v2.166: the card's fallback edge (the dump's frame 2
+                // group 11 -> frame 6 "gameover") — in the dump that edge
+                // is what the rare1 round-trip falls into, and frame 6
+                // is the door to the 8-bit hub (1/1000).  The port keeps
+                // the card -> office bridge for the normal case.
+                else if (m_cardAfterRare) { RequestScreen(SCR_GAMEOVER); m_cardT = 0.0f; }
                 else { RequestScreen(SCR_OFFICE); m_cardT = 0.0f; }
             }
             break;
@@ -1506,6 +1528,11 @@ void FNaF2Game::Tick(f32 dt, const FNaF2Inputs& in) {
             if (m_cardT >= 10.0f || in.aPressed || in.bPressed) {
                 SfxStop("snd_popstatic");
                 m_cardT = 0.0f;              // re-enter the card (fresh roll)
+                // v2.166: the card that comes back from the rare1 screen
+                // falls into the card's fallback edge (frame 2's group 11
+                // -> frame 6 "gameover") — the dump's only road to the
+                // 8-bit hub.
+                m_cardAfterRare = true;
                 RequestScreen(SCR_NIGHTSTART);
             }
             break;

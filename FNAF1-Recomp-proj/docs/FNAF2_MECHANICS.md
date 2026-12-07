@@ -96,6 +96,16 @@ in danger=1 -> time left := time allowed; got you stage=1.
 Dispatch: attack animation value 12-21 per attacker + Xscream3 ch12;
   Puppet adds puppet kill=1; after >=40 ticks or anim end -> NIGHT
   RESTARTS IN PLACE (positions re-init, hour reset to 12, night re-read).
+  **The death route (v2.166):** the office's G451-G458 all end with
+  `DO Game act #2 (Jump to frame) -> frame 3 "Frame 1"` — the scare is
+  followed by the OFFICE FRAME RELOADING, so the night starts over in
+  place (12 AM again, the same night). The "gameover" face screen
+  (frame 6) is NOT the death screen in the dump: the only route into it
+  is the night card's fallback edge (frame 2's G11), and that is the
+  door to the 8-bit chain (frame 6 -> frame 19, 1/1000). The port used
+  to send the death to the face and the title — it now follows the
+  dump, and the card's rare1 round-trip (frame 18 -> frame 2) falls
+  into the face screen exactly like the dump.
 
 ============================================================================
 4. MASK / FLASHLIGHT / MUSIC BOX
@@ -108,6 +118,14 @@ Mask: mask.alt0 0 off/1 lowering/2 on/3 raising; FENCING_43/42 ch7;
   toxic meter (0..20, +1/0.5 s masked, -1/0.5 s off) is COSMETIC ONLY.
   The dump's alt12 timer is broken by a per-loop reset (G179) — the
   retire rules for BB/Mangle/toy C via alt12>=5 are dead code.
+  **The HUD rules (v2.166):** G196 hides the night counter, the "night
+  text", the "time of the night" counter and the "AM" art while
+  mask.alt0 != 0, and G185 hides the "battery life" counter and the
+  battery gauge ("Active 22"); G195/G193 show them again with the mask
+  down. G167/G184 hide the two flip buttons ("flip panel button",
+  "flip mask button") the same way. The mask art itself only covers
+  the lower two thirds of the screen, so without these rules the clock
+  and the battery stayed readable through the mask.
 Flashlight: hold (office G35 / cams G36-37); error click ch12; off on
   release/battery 0/danger/mask/BB-desk. Reveals lit hall views; freezes
   hall entries (alt1=40/50); pushes old Foxy back (alt3=0, alt9+=1/frame;
@@ -122,6 +140,15 @@ Music box: wind = hold the button on CAM 11: +5/frame, windup2 every 0.5 s,
   10%/s -> box -> attacked=9. danger 1/2 sprites at gauge <=400 (angry
   face <=200) once he left cam 11; melody ch13 vol 40 (cam11) / 15
   (cam10,12) / 5 (cam9) / 0; N1: full gauge and no drain during 12-1 AM.
+Battery (the low charge, v2.166): the dump's G171 sets a 200 ms TIMER on
+  the "battery life" counter while the mask is down and the charge is in
+  1..500 (G193 stops it above 500). NO group listens to that timer — the
+  counter's timer condition never appears anywhere in the dump's event
+  list, and the ctfak runtime does not implement counter timers either —
+  so in the original this timer has NO visible effect. The real low
+  charge rules are the HUD ones (G172 hides the gauge at 0, G185 hides it
+  under the mask); the port implements those and leaves the timer as the
+  no-op it is.
 
 ============================================================================
 5. FEEDS / VIEWS (Active 16 values per cam, later groups override)
@@ -221,9 +248,15 @@ card "12:00 AM Nth Night" 2.6 s (1/1000 rare1 Withered Foxy) -> office.
 6 AM chain: static -> next day (chimes+cheer+confetti; night+1, level
 saved; c<mode>=1 for custom challenges) -> dream (2500-px 8-bit pizzeria
 panorama, night-specific scenes) -> "it's me" error -> card. After night
-5/6/7: the end* paychecks -> title. gameover screen: unreachable in the
-shipped chain (leftover). Rare: 8bit "SAVE THEM" from gameover 1/1000 ->
-load -> the 8-bit minigame cycle (SAVE HIM / HELP THEM / party) driven by
-INI turn. Title wipe: Delete held -> full INI reset (incl. c1..c10).
+5/6/7: the end* paychecks -> title. **The death** = the scare and then
+the office frame reloads (the night restarts in place — see §3).
+**The gameover face screen** (frame 6) is the night card's fallback
+edge (frame 2's G11), not the death screen; it is the door to the 8-bit
+chain: the card's rare1 round-trip (frame 18 -> frame 2) falls into it,
+and from there a 1/1000 goes to the 8bit "SAVE THEM" hub -> load -> the
+8-bit minigame cycle (SAVE HIM / HELP THEM / party) driven by INI turn.
+Frame 26 "demo end" is dead in the retail build: its only route (the
+next day) is gated on the "DEMO?" counter, which no group ever writes.
+Title wipe: Delete held -> full INI reset (incl. c1..c10).
 Xbox-port note: FNAF2 jump names print CORRECTLY (no FNAF1 bug).
 ============================================================================
