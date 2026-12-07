@@ -32,6 +32,10 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   `include/FNaF2Module.h`, `include/FNaF3Module.h`, `include/FNaF4Module.h`,
   `include/SLModule.h`, `src/FNaF2Game.cpp`, `include/FNaF2Game.h`,
   `docs/ARCHITECTURE.md`, `src/main.cpp` (banners v2.167).
+- (The local offline beat test also learned to step FRAME BY FRAME for
+  FNAF3/FNAF4 — their logic is frame-based, so the old 70 s ticks
+  advanced one frame and the tests hung on night 1. It lives in the
+  git-ignored `tools/offline` folder.)
 
 ## v2.166 — FNAF2: the death restarts the night, the mask hides the HUD
 

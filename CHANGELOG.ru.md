@@ -32,6 +32,10 @@
   `include/FNaF2Module.h`, `include/FNaF3Module.h`, `include/FNaF4Module.h`,
   `include/SLModule.h`, `src/FNaF2Game.cpp`, `include/FNaF2Game.h`,
   `docs/ARCHITECTURE.md`, `src/main.cpp` (баннеры v2.167).
+- (Локальный оффлайн-тест прохождения для FNAF3/FNAF4 теперь тоже идёт
+  КАДР ЗА КАДРОМ: их логика покадровая, и старый шаг на 70 с продвигал
+  всего один кадр — тесты висели на первой ночи. Он лежит в папке
+  `tools/offline`, которая не коммитится.)
 
 ## v2.166 — FNAF2: смерть перезапускает ночь, маска прячет HUD
 
