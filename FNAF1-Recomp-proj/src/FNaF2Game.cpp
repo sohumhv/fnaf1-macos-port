@@ -789,8 +789,29 @@ void FNaF2Game::TickDanger(f32 dt) {
         }
     }
 
-    if (!m_inDanger || m_attacker == 0) return;
+    // v2.168: the BOX rules (g421-434, g423-426, g592-595) — they must run
+    // even when the danger pipeline is over (the character is AT THE BOX
+    // by then).  The old code returned early on "!m_inDanger" and the box
+    // race below it NEVER RAN: an animatronic that reached the box could
+    // not kill you at all (the classic FNAF2 office death was missing).
+    //
+    //   * g421-434: a character at the box + the monitor LOWERING ("flip
+    //     down") or the mask RISING ("mask up") -> "being attacked by".
+    //   * g423-426: at the box + the mask fully on + a 1 s timer +
+    //     Random(2) == 1 -> a 50% kill per second.
+    //   * g592-595: the same + Random(10) == 1 -> a 10% escape home.
+    if (m_scareT < 0.0f && (m_flipState == 2 || m_maskState == 3)) {
+        for (i32 i = 0; i < C_COUNT; ++i) {
+            if (m_chars[i].room != R_BOX) continue;
+            if (i == C_BB || i == C_OLD_FOXY || i == C_NEW_FOXY || i == C_PUPPET)
+                continue;                       // their own rules (g436-439)
+            m_attacker = 0;                     // the dump's "being attacked by" == 0
+            DispatchAttack(i);
+            return;
+        }
+    }
 
+    if (m_inDanger && m_attacker != 0) {
     // danger countdown (g395-398)
     if (m_gotYouStage == 1) {
         m_timeLeft -= dt * 60.0f;
@@ -822,13 +843,23 @@ void FNaF2Game::TickDanger(f32 dt) {
                 // stage 2 -> the box (g403-420)
                 m_chars[ch].room = R_BOX;
                 m_inDanger = 0; m_gotYouStage = 0; m_dangerFrames = 0.0f;
+                // v2.168: the dump's "being attacked by" is still 0 here —
+                // only the box groups (g421-434) set it.  The port used the
+                // same counter for the danger's identity, so the box rules
+                // (which test "being attacked by" == 0) would never fire.
+                m_attacker = 0;
                 // the box kills are handled by the per-second race below
                 return;
             }
         }
     }
+    }
 
-    // the box race (g423-426 vs g592-595): per second 50% kill vs 10% escape
+    // the box race (g423-426 vs g592-595): per second 50% kill vs 10%
+    // escape — and BOTH rolls need the mask fully ON (the dump's groups
+    // both test "mask".alterable[0] == 2).  Without the mask nobody dies
+    // at the box; the danger is the monitor/mask ANIMATION instead (the
+    // flip-down / mask-up rule above).
     // v2.114: BB is NOT a killer in the dump — the groups that set "being
     // attacked by" (g421-439) never mention the balloon boy; he only
     // blocks the lights and scares you (g177/178/180: the mask sends him
@@ -836,14 +867,13 @@ void FNaF2Game::TickDanger(f32 dt) {
     m_boxRollT += dt;
     if (m_boxRollT >= 1.0f) {
         m_boxRollT -= 1.0f;
-        for (i32 i = 0; i < C_COUNT; ++i) {
-            if (m_chars[i].room != R_BOX) continue;
-            if (i == C_BB) continue;
-            if (m_maskState == 2 && i <= C_TOY_FREDDY && i != C_OLD_FOXY && i != C_NEW_FOXY && i != C_PUPPET) {
-                if ((rand() % 100) < 50) { DispatchAttack(i); return; }
-                if ((rand() % 100) < 10) { RetreatChar(i); continue; }
-            } else {
-                if ((rand() % 100) < 50) { DispatchAttack(i); return; }
+        if (m_maskState == 2) {
+            for (i32 i = 0; i < C_COUNT; ++i) {
+                if (m_chars[i].room != R_BOX) continue;
+                if (i == C_BB || i == C_OLD_FOXY || i == C_NEW_FOXY || i == C_PUPPET)
+                    continue;                   // their own rules (g436-439)
+                if ((rand() % 100) < 50) { DispatchAttack(i); return; }   // g423-426
+                if ((rand() % 100) < 10) { RetreatChar(i); continue; }   // g592-595
             }
         }
     }

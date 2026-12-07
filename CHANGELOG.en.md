@@ -3,6 +3,36 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.168 — FNAF2: the box rules were missing (the office could not kill you)
+
+- **A real hole in the FNAF2 death rules.** The dump's box groups
+  (g421-434, g423-426, g592-595) were never fully modelled, and a stray
+  early return in `TickDanger` meant the box race **never ran at all**:
+  an animatronic that reached the box could not kill you — the classic
+  FNAF2 office death was simply missing from the port.
+- **The dump's own box rules now work:**
+  - **g421-434** — a character at the box + the monitor LOWERING ("flip
+    down") or the mask RISING ("mask up") -> "being attacked by": you
+    die. Lowering the monitor with somebody waiting at the box is now
+    lethal, exactly as in the original.
+  - **g423-426** — at the box + the mask fully on + a one-second timer +
+    `Random(2) == 1` -> a **50% kill per second**.
+  - **g592-595** — the same + `Random(10) == 1` -> a **10% escape** home
+    (old Freddy/Bonnie to cam 7, old Chica to cam 4, new Freddy to cam 9).
+  - Both rolls need the mask ON: without it nobody dies at the box —
+    the danger is the flip/mask animation instead. The port used to roll
+    a 50% kill per second even without the mask (invented) and never
+    rolled anything at all (the early return).
+- The port also shared one counter for two different dump counters
+  ("being attacked by" and the danger's identity), so the box groups'
+  "being attacked by == 0" test could never pass; the two are separate
+  again now.
+- The FNAF2 beat test still finishes all six nights with the rules in
+  place (it no longer lowers the monitor while somebody waits at the
+  box).
+- Files: `src/FNaF2Game.cpp`, `docs/FNAF2_MECHANICS.md`, `src/main.cpp`
+  (banners v2.168).
+
 ## v2.167 — every game gets its own module file
 
 - **`src/AppModules.cpp` is no longer the home of every game.** The

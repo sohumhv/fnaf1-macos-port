@@ -88,8 +88,15 @@ in danger=1 -> time left := time allowed; got you stage=1.
   Mask during the window -> stage 0 (attacker returns home).
   Expire -> stage 2; the darkening overlay (alt0 0..300, flicker at
   20/100/200, hide 250) reaching 300 -> check and move: stage 0 -> home;
-  stage 2 -> got you box. At the box: per second 50% KILL vs masked 10%
-  escape (the mask is nearly futile at the box). Extra triggers: toy
+  stage 2 -> got you box. **At the box (v2.168, the dump's own rules):**
+  g421-434 — a character at the box + the monitor LOWERING ("flip down")
+  or the mask RISING ("mask up") -> "being attacked by" (the death);
+  g423-426 — at the box + the mask fully on + a 1 s timer + Random(2)==1
+  -> a 50% kill per second; g592-595 — the same + Random(10)==1 -> a 10%
+  escape home (old Freddy/Bonnie -> cam 7, old Chica -> cam 4, new Freddy
+  -> cam 9). Both rolls need the mask ON, and without the mask nobody
+  dies at the box — the danger is the flip/mask animation. Extra
+  triggers: toy
   Bonnie + monitor up -> box; old-anims flip-down/mask-up animation plays
   -> attacked; Puppet box = immediate; Mangle armed + monitor down = box;
   Golden box + 1 s tick = attack.
