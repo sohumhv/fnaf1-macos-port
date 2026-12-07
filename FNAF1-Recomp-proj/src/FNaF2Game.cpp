@@ -870,8 +870,12 @@ void FNaF2Game::TickDanger(f32 dt) {
         if (m_maskState == 2) {
             for (i32 i = 0; i < C_COUNT; ++i) {
                 if (m_chars[i].room != R_BOX) continue;
-                if (i == C_BB || i == C_OLD_FOXY || i == C_NEW_FOXY || i == C_PUPPET)
-                    continue;                   // their own rules (g436-439)
+                // v2.168: the dump's masked roll covers exactly the old
+                // trio + the toy Freddy (g423-426 / g592-595) — the toy
+                // Bonnie/Chica have the flip rule only, and the Foxy /
+                // Puppet / BB their own groups (g436-439).
+                if (i != C_OLD_FREDDY && i != C_OLD_BONNIE &&
+                    i != C_OLD_CHICA && i != C_TOY_FREDDY) continue;
                 if ((rand() % 100) < 50) { DispatchAttack(i); return; }   // g423-426
                 if ((rand() % 100) < 10) { RetreatChar(i); continue; }   // g592-595
             }
