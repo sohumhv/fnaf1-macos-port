@@ -95,7 +95,10 @@ in danger=1 -> time left := time allowed; got you stage=1.
   -> a 50% kill per second; g592-595 — the same + Random(10)==1 -> a 10%
   escape home (old Freddy/Bonnie -> cam 7, old Chica -> cam 4, new Freddy
   -> cam 9). Both rolls need the mask ON, and without the mask nobody
-  dies at the box — the danger is the flip/mask animation. Extra
+  dies at the box — the danger is the flip/mask animation. The old
+  Foxy is special: g255 puts him at the box (who got you = 4) and
+  g436-438 fire the jumpscare on the next 10 s timer tick — so he
+  stands in the office for ten seconds first. Extra
   triggers: toy
   Bonnie + monitor up -> box; old-anims flip-down/mask-up animation plays
   -> attacked; Puppet box = immediate; Mangle armed + monitor down = box;

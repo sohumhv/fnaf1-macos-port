@@ -277,6 +277,11 @@ public:
     }
     // v2.146: the harness hook — jump straight into a minigame
     void DebugStartMinigame(i32 which) { StartMinigame(which); }
+    // v2.168: the harness hook — ARM a character (the "armed" alterable)
+    // so the AI moves him on his next step.
+    void DebugArmChar(i32 ch) {
+        if (ch >= 0 && ch < C_COUNT) m_chars[ch].alt0 = 1;
+    }
 
     // v2.76: the CFT screen change. A screen change plays the CURRENT
     // screen's fade-out (the dump's per-frame STDT/FADE) and only then
@@ -504,6 +509,10 @@ private:
     f32    m_pan;
     bool   m_callDone;
     f32    m_callT;
+    // v2.168: the old Foxy at the box waits before the jumpscare — the
+    // dump's g255 puts him there (who got you = 4) and g436-438 fire
+    // "being attacked by" = 4 on the next 10 s timer tick.
+    f32    m_foxyBoxT;
     i32    m_optionSelected;
     f32    m_cardT;
     // v2.166: the card came back from the rare1 screen (dump frame 18) —

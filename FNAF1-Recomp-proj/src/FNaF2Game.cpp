@@ -121,6 +121,7 @@ void FNaF2Game::ResetToTitle() {
     m_pan = 288.0f;      // the centre of the 0..576 pan range
     m_callDone = false;
     m_callT = 0.0f;
+    m_foxyBoxT = 0.0f;
     // v2.74: the dashboard's date. The dump's frame 3 groups 748-751 read
     // the system date into the global counters "day"/"month" and show the
     // Halloween dressing (the "lights" img 507 and the desk "pumpkin"
@@ -485,7 +486,10 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
             if (c.room == R_HALL1) {
                 if (hallLit) return false;
                 c.room = R_BOX;
-                // who got you = 4 (old Foxy) for the post-death frames
+                // g255: he reaches the box (who got you = 4); the dump's
+                // g436-438 fire the jumpscare on the next 10 s timer
+                // tick — v2.168: the port jumps straight to the scare.
+                m_foxyBoxT = 0.0f;
                 return true;
             }
             return false;
@@ -733,9 +737,15 @@ void FNaF2Game::TickAI(f32 dt) {
         } else f.alt25 = 0.0f;
     }
 
-    // old Foxy reaching the box = instant attack (g255: who got you = 4)
-    if (m_chars[C_OLD_FOXY].room == R_BOX && m_attacker == 0 && m_scareT < 0.0f) {
-        DispatchAttack(C_OLD_FOXY);
+    // v2.168: the old Foxy at the box — the dump's g255 puts him there
+    // (who got you = 4) and g436-438 fire "being attacked by" = 4 on the
+    // next 10 s timer tick, so he stands in the office for a moment
+    // before the jumpscare (the old build jumped straight to it).
+    if (m_chars[C_OLD_FOXY].room == R_BOX) {
+        m_foxyBoxT += dt;
+        if (m_foxyBoxT >= 10.0f && m_attacker == 0 && m_scareT < 0.0f) {
+            DispatchAttack(C_OLD_FOXY);
+        }
     }
     // the NEW FOXY at the box = attack (g267/268: who got you = 5)
     if (m_chars[C_NEW_FOXY].room == R_BOX && m_attacker == 0 && m_scareT < 0.0f) {

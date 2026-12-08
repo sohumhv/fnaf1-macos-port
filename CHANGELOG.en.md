@@ -27,6 +27,10 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   ("being attacked by" and the danger's identity), so the box groups'
   "being attacked by == 0" test could never pass; the two are separate
   again now.
+- **The old Foxy now waits at the box like the dump says** (g255 puts
+  him there, g436-438 fire the jumpscare on the next 10 s timer tick):
+  he stands in the office for ten seconds before the scare instead of
+  jumping straight to it.
 - The FNAF2 beat test still finishes all six nights with the rules in
   place (it no longer lowers the monitor while somebody waits at the
   box).
