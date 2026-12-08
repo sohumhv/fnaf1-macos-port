@@ -626,7 +626,9 @@ void FNaF2Render::RenderMonitor(const FNaF2Game& game, f32 time, f32 sinceSwitch
     i32 value = (sceneValue != 0) ? sceneValue : lastSceneValue;
     i32 img = (value > 0) ? FNaF2Game::SceneValueImg(value) : 0;
     if (img <= 0) img = kFeedImg[v];   // fallback: the pinned empty feed
-    if (img > 0) {
+    // v2.169: g344 — while the signal is out (g633) the dump HIDES the
+    // camera feed entirely; only the "stare" sound (ch 9) is left.
+    if (img > 0 && game.GetSignalOut() <= 0) {
         char name[32];
         Snprintf(name, sizeof(name), "img_%d", img);
         PakLoadedTexture* t = m_pak->FindTexture(name);
@@ -1148,23 +1150,40 @@ void FNaF2Render::RenderEightBit(const FNaF2Game& game) {
     // driven — the old hard-coded room lists were wrong for two rooms)
     const i32 h = mg.h, v = mg.v;
     const HubRoomDress& dr = HubDressOf(v, h);
-    if (dr.props & 1) {          // the party tables (two per room)
-        Draw(652, 294.0f, 190.0f, 90.0f, 60.0f, 0xFFFFFFFF);
-        Draw(652, 737.0f, 190.0f, 90.0f, 60.0f, 0xFFFFFFFF);
-        Draw(652, 737.0f, 410.0f, 90.0f, 60.0f, 0xFFFFFFFF);
-        Draw(652, 294.0f, 410.0f, 90.0f, 60.0f, 0xFFFFFFFF);
+    // v2.169: the furniture is drawn at the DUMP's own sizes and at its
+    // TOP-LEFT corners (the frame-19 layout: the stored position is the
+    // HOT SPOT, so the corner = position - hot spot).  The old build drew
+    // the same art 3-16 times too small and planted it on the hot spot:
+    //   party table 652  355x220  @(118,101) (561,101) (561,321) (118,321)
+    //   stage        660  626x386  @(213,45)
+    //   trash1       659  800x560  @(116,101)
+    //   checker      662 1024x768  @(0,0)
+    //   dead chica   656  161x145  @(117,447)
+    //   dead bonnie  657  160x185  @(211,185)
+    //   dead freddy  658  185x190  @(722,86)
+    //   gift         664  426x253  @(492,280)
+    //   he was here  665  273x155  @(317,448)
+    //   blood        380  395x160  @(119,228) (514,228) (119,388) (514,388)
+    if (dr.props & 1) {          // the party tables (four per room)
+        DrawNat(652, 118.0f, 101.0f, 0xFFFFFFFF);
+        DrawNat(652, 561.0f, 101.0f, 0xFFFFFFFF);
+        DrawNat(652, 561.0f, 321.0f, 0xFFFFFFFF);
+        DrawNat(652, 118.0f, 321.0f, 0xFFFFFFFF);
     }
-    if (dr.props & 2) Draw(655, 720.0f, 420.0f, 60.0f, 70.0f, 0xFFFFFFFF);  // the fan
-    if (dr.props & 4) Draw(660, 523.0f, 296.0f, 190.0f, 100.0f, 0xFFFFFFFF); // the stage
+    // the table fan is CREATED at run time (g46: the room 5/2) and the
+    // dump's create action does not print a position, so the port keeps
+    // its own spot — but with the dump's own size (355x307).
+    if (dr.props & 2) DrawNat(655, 573.0f, 302.0f, 0xFFFFFFFF);  // the fan
+    if (dr.props & 4) DrawNat(660, 213.0f,  45.0f, 0xFFFFFFFF);  // the stage
     if (dr.props & 32) {
-        Draw(656, 184.0f, 524.0f, 70.0f, 70.0f, 0xFFFFFFFF);   // dead chica
-        Draw(657, 280.0f, 288.0f, 70.0f, 70.0f, 0xFFFFFFFF);   // dead bonnie
-        Draw(658, 832.0f, 190.0f, 70.0f, 70.0f, 0xFFFFFFFF);
+        DrawNat(656, 117.0f, 447.0f, 0xFFFFFFFF);   // dead chica
+        DrawNat(657, 211.0f, 185.0f, 0xFFFFFFFF);   // dead bonnie
+        DrawNat(658, 722.0f,  86.0f, 0xFFFFFFFF);   // dead freddy
     }
-    if (dr.props & 16) Draw(659, 500.0f, 600.0f, 50.0f, 50.0f, 0xFFFFFFFF);  // trash
-    if (dr.props & 8)  Draw(662, 700.0f, 250.0f, 60.0f, 60.0f, 0xFFFFFFFF);  // checker
-    if (dr.props & 64) Draw(665, (f32)mg.heX, (f32)mg.heY, 60.0f, 80.0f, 0xFFFFFFFF);
-    if (dr.props & 128) Draw(664, 704.0f, 400.0f, 44.0f, 50.0f, 0xFFFFFFFF);  // the gift
+    if (dr.props & 16) DrawNat(659, 116.0f, 101.0f, 0xFFFFFFFF);  // trash
+    if (dr.props & 8)  DrawNat(662,   0.0f,   0.0f, 0xFFFFFFFF);  // checker
+    if (dr.props & 64) DrawNat(665, (f32)mg.heX - 130.0f, (f32)mg.heY - 66.0f, 0xFFFFFFFF);
+    if (dr.props & 128) DrawNat(664, 492.0f, 280.0f, 0xFFFFFFFF);  // the gift
     // the room's barriers (641 up/down, 642 left/right) — the port never
     // drew them; the dump shows a different set per room
     if (dr.barriers & 1) Draw(641, 308.0f,  -8.0f, 408.0f, 88.0f, 0xFFFFFFFF);  // up
@@ -1172,19 +1191,24 @@ void FNaF2Render::RenderEightBit(const FNaF2Game& game) {
     if (dr.barriers & 4) Draw(642,   4.0f, 213.0f,  96.0f, 342.0f, 0xFFFFFFFF); // left
     if (dr.barriers & 8) Draw(642, 927.0f, 213.0f,  96.0f, 342.0f, 0xFFFFFFFF); // right
     // the blood spots (380) — four of them, per the dump's room sets
-    if (dr.blood & 1) Draw(380, 316.0f, 308.0f, 30.0f, 30.0f, 0xFFFFFFFF);
-    if (dr.blood & 2) Draw(380, 711.0f, 308.0f, 30.0f, 30.0f, 0xFFFFFFFF);
-    if (dr.blood & 4) Draw(380, 316.0f, 468.0f, 30.0f, 30.0f, 0xFFFFFFFF);
-    if (dr.blood & 8) Draw(380, 711.0f, 468.0f, 30.0f, 30.0f, 0xFFFFFFFF);
-    // the NPCs
-    if (mg.youCantOn) Draw(673, (f32)mg.youCantX, (f32)mg.youCantY, 40.0f, 56.0f, 0xFFFFFFFF);
-    if (mg.manOn)     Draw(671, (f32)mg.manX, (f32)mg.manY, 46.0f, 70.0f, 0xFFFFFFFF);
-    if (mg.gfOn)      Draw(669, (f32)mg.gfX, (f32)mg.gfY, 70.0f, 90.0f, 0xFFFFFFFF);
-    if (mg.chaserOn)  Draw(675, (f32)mg.chX, (f32)mg.chY, 56.0f, 80.0f, 0xFFFFFFFF);
-    // the player (8-bit Freddy 245 glued to the hit box)
-    Draw(245, (f32)mg.px - 50.0f, (f32)mg.py - 55.0f, 99.0f, 100.0f, 0xFFFFFFFF);
+    if (dr.blood & 1) DrawNat(380, 119.0f, 228.0f, 0xFFFFFFFF);
+    if (dr.blood & 2) DrawNat(380, 514.0f, 228.0f, 0xFFFFFFFF);
+    if (dr.blood & 4) DrawNat(380, 119.0f, 388.0f, 0xFFFFFFFF);
+    if (dr.blood & 8) DrawNat(380, 514.0f, 388.0f, 0xFFFFFFFF);
+    // the NPCs — the dump's own sizes, planted on their hot spots:
+    // "you cant" 673 81x105 (hot 40,52), "man" 671 161x271 (hot 80,135),
+    // "gf" 669 222x155 (hot 100,106), the phantom 675 145x231 (hot 72,115).
+    // Their run-time PLACES are the port's own (the dump's create action
+    // does not print a position) — only the art is the dump's.
+    if (mg.youCantOn) DrawNat(673, (f32)mg.youCantX - 40.0f, (f32)mg.youCantY - 52.0f, 0xFFFFFFFF);
+    if (mg.manOn)     DrawNat(671, (f32)mg.manX - 80.0f, (f32)mg.manY - 135.0f, 0xFFFFFFFF);
+    if (mg.gfOn)      DrawNat(669, (f32)mg.gfX - 100.0f, (f32)mg.gfY - 106.0f, 0xFFFFFFFF);
+    if (mg.chaserOn)  DrawNat(675, (f32)mg.chX - 72.0f, (f32)mg.chY - 115.0f, 0xFFFFFFFF);
+    // the player (8-bit Freddy 245, 200x200, hot 99,100 — the dump puts
+    // the sprite 11 px above the 62x62 hit box)
+    DrawNat(245, (f32)mg.px - 100.0f, (f32)mg.py - 111.0f, 0xFFFFFFFF);
     // the WASD hint rides above the player for the first 5 s (group 104)
-    if (mg.t < 5.0f) Draw(646, (f32)mg.px - 40.0f, (f32)mg.py - 130.0f, 84.0f, 30.0f, 0xFFFFFFFF);
+    if (mg.t < 5.0f) DrawNat(646, (f32)mg.px - 129.0f, (f32)mg.py - 200.0f, 0xFFFFFFFF);
 
     // v2.146/v2.149: the dump's CRT overlay — the frame's top layer.
     // The positions are the dump's TOP-LEFT corners (the Active's stored
@@ -1304,7 +1328,11 @@ void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
         // the car (objInfo 395): the dump's car sprite (408x108) driving in
         // from the right (the frame-start position is (1029,17))
         if (mg.murder && mg.carStage >= 1)
-            DrawNat(715, (f32)mg.carX, 17.0f, 0xFFFFFFFF);
+            // v2.169: the car is drawn by its TOP-LEFT corner: the dump's
+            // frame-23 instance is at (1220,67) with the hot spot (191,50),
+            // so the corner is (1029,17).  The old build drew it on the
+            // hot spot, 191 px too far right.
+            DrawNat(715, (f32)mg.carX - 191.0f, 17.0f, 0xFFFFFFFF);
         // the man (objInfo 396): the frame-start position (429,7)
         if (mg.carStage == 2) DrawNat(699, 429.0f, 7.0f, 0xFFFFFFFF);
         // the player — the "bear" object (objInfo 380), anim 16 [412,417];
@@ -1316,9 +1344,10 @@ void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
         DrawMgCrtStrips(mg);               // v2.149: the base-layer strips
     } else if (mg.game == 3) {
         // ---- frame 24 "minigame 2" (GIVE GIFTS, GIVE LIFE) ----
-        // The walls are the frame's Backdrop objects; the room image is
-        // "Active 5" here — a regular Active on layer 1 at 39% alpha, so
-        // it dims the actors (it is drawn after them).
+        // v2.169: in THIS frame the room image (636) is a BACKDROP
+        // (objInfo 321) — opaque and BEHIND the actors.  The old build
+        // drew it over them at 39 % (that is frame 25's "Active 5").
+        Draw(636, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);   // the room
         DrawNat(724,  66.0f,  97.0f, 0xFFFFFFFF);   // the left wall
         DrawNat(730,  64.0f, 712.0f, 0xFFFFFFFF);   // the floor
         DrawNat(724, 936.0f,  98.0f, 0xFFFFFFFF);   // the right wall
@@ -1349,8 +1378,6 @@ void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
         // the WASD hint (objInfo 364)
         if (mg.t < 5.0f) DrawNat(646, 396.0f, 158.0f, 0xFFFFFFFF);
         DrawMgCrtStrips(mg);               // v2.149: the base-layer strips
-        // the room image over the actors (ink 100/255 = 39%)
-        Draw(636, 0.0f, 0.0f, 1024.0f, 768.0f, 0x64FFFFFFu);
     } else {
         // ---- frame 25 "minigame 3" (FOXY'S PARTY) ----
         const f32 cam = (mg.px >= 1024) ? -1024.0f : 0.0f;

@@ -270,3 +270,39 @@ next day) is gated on the "DEMO?" counter, which no group ever writes.
 Title wipe: Delete held -> full INI reset (incl. c1..c10).
 Xbox-port note: FNAF2 jump names print CORRECTLY (no FNAF1 bug).
 ============================================================================
+
+## v2.169 — the counters that were missing (the dump read end to end)
+
+The dump was read group by group; the full verdict is in
+`FNAF2_DUMP_REVIEW.md`. What changed in the RULES:
+
+* **"last viewed" (g155)** — remembers the camera every 200 ms, so the
+  monitor comes back up on the camera you were watching (g149: cam 9,
+  g150: cam 7 on night 7, g151: the remembered camera).
+* **"decide path" (g589)** — a coin rolled ONCE A SECOND; the old Freddy
+  (g241/g242) and the new Foxy (g261/g262) branch on it. Before this the
+  port rolled a fresh coin on every movement step.
+* **"office occupied" (g557)** — clears itself after 490 ms. It is a
+  short lock, not a sticky flag: the old build blocked the office until
+  the character left.
+* **The music box** — the wind lock (g492/g502) blocks the drain while you
+  wind it; on the first night the box is REFILLLED to 2000 in the hours 12
+  and 1 (g606/g607).
+* **The old Foxy** — his charge is zeroed every second on the first night
+  (and on the second night at 12/1 AM, g694-696), so he never reaches the
+  box there; at cam 8 with the hall light on the charge falls by 1 every
+  500 ms (g686) instead of being reset.
+* **"drop everything" (g148/g163/g439/g480/g562-565)** — every 10 s a
+  character standing in the office while you watch the cameras makes the
+  game force the monitor down and the mask up. The dump's third
+  on-screen button ("drop button", g477/g478) does the same on demand;
+  in the port it is the B button.
+* **The monitor button (g147)** is refused while you are in danger or
+  being attacked.
+* **Shadow Bonnie (g627-631)** — every time the monitor goes down there is
+  a 1-in-1 000 000 chance that he appears; 4 s, the flashlight drives him
+  away, otherwise the application ends.
+* **"maxed mask" (g710/g712)** latches when the toxic meter reaches 20.
+* **The sounds** — footsteps, the new Foxy's metal steps, the balloon boy's
+  echoes, the radio static that follows the new Foxy and the `With_S2`
+  breathing when somebody is close by.

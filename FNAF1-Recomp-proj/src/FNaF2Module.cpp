@@ -99,6 +99,11 @@ void FNaF2Module::Tick(f32 dt) {
     FNaF2Inputs in;
     in.aPressed     = m_services.input ? m_services.input->cameraToggle : false;
     in.bPressed     = m_services.input ? m_services.input->back         : false;
+    // v2.169: the dump's third on-screen button — the "drop button"
+    // (objInfo 108, g477/g478) — drops the monitor or the mask.  The dump
+    // clicks it with the mouse; the port has no cursor, so the B button
+    // takes its place (B is unused in the office).
+    in.dropPressed  = m_services.input ? m_services.input->back         : false;
     in.upPressed    = m_services.input ? m_services.input->cameraUp     : false;
     in.downPressed  = m_services.input ? m_services.input->cameraDown   : false;
     in.leftPressed  = m_services.input ? m_services.input->cameraLeft   : false;

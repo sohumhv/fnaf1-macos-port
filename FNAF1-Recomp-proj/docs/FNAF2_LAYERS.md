@@ -516,3 +516,30 @@ The port NEVER drew the barriers (641/642) — the rooms had no inner walls
 — and its hard-coded prop lists were wrong for two rooms (the checker and
 the trash) and for the gift's room. The table above (HubDressOf) now
 drives both the drawing and the collision.
+
+## v2.169 — the 8-bit hub at the dump's own size and place
+
+The frame-19 furniture was drawn 3-16 times too small and planted on the
+HOT SPOT (the dump's stored position) instead of the drawn corner. It is
+now at the dump's own size and top-left corner:
+
+| object | image | size | place (left/top) |
+|---|---|---|---|
+| the party tables | 652 | 355×220 | (118,101) (561,101) (561,321) (118,321) |
+| the stage | 660 | 626×386 | (213,45) |
+| the trash | 659 | 800×560 | (116,101) |
+| the checker | 662 | 1024×768 | (0,0) |
+| the blood | 380 | 395×160 | (119,228) (514,228) (119,388) (514,388) |
+| the dead chica / bonnie / freddy | 656/657/658 | 161×145 / 160×185 / 185×190 | (117,447) (211,185) (722,86) |
+| the gift | 664 | 426×253 | (492,280) |
+| "he was here" | 665 | 273×155 | (317,448) |
+| the player | 245 | 200×200 | the hit box (62×62) is 11 px lower |
+
+The NPCs keep the port's own places (the dump does not print the position
+of a runtime-created object) but get the dump's art and hot spots. The
+step is the dump's 20 px per 200 ms (g13-16) and "he was here" swings
+±10 px around (447,514) (g67/g69).
+
+The minigame frames: in frame 24 the room image (636) is an OPAQUE
+backdrop BEHIND the actors — it is frame 25's "Active 5" that dims them
+at 39 % — and the car (715) is drawn by its top-left corner.

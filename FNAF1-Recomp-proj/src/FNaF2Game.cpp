@@ -150,7 +150,6 @@ void FNaF2Game::ResetToTitle() {
     m_nightNext = 1;
     m_levelSave = 1;
     m_bootRare = 0;
-    m_cardAfterRare = false;   // v2.166: the card's fallback edge
     m_cine = 0;
     m_turn = 0;
     m_doingCustom = 0;
@@ -197,7 +196,12 @@ void FNaF2Game::FillProgressF2(Progress::GameProgressF2& p) const {
     // dump writes it in frame 5 and only THEN parks the counter at 5, so the
     // save must not carry the parked value.
     p.level = m_levelSave > 0 ? m_levelSave : m_nightNext;
-    p.cine = m_cine;
+    // v2.169: frame 5 g1 writes "cine" := 1 UNCONDITIONALLY when the
+    // night ends.  The old build wrote the live counter (0 until the
+    // "it's me" screen bumps it), so the save after night 1 said
+    // cine = 0 and the next boot played the intro dream again instead
+    // of going to the title.
+    p.cine = m_cine > 0 ? m_cine : 1;
     p.turn = m_turn;
     p.beatgame = m_beat5;
     p.beat6 = m_beat6;
@@ -248,6 +252,22 @@ void FNaF2Game::InitNightState() {
     m_mangleView = 0;
     m_toyBonnieScare = false;
     m_moveStatic = 0.0f;
+    m_goldenRollT = 0.0f;
+    m_maskRetreatT = 0.0f;
+    m_mangleT = 0.0f;
+    m_mangleAlt6 = 0;
+    m_cardVisits = 0;
+    m_gameoverRolled = false;
+    // v2.169: the counters the old build had no room for
+    m_maxedMask = 0;
+    m_lastViewed = 0;
+    m_decidePath = 1; m_decideT = 0.0f; m_lastViewT = 0.0f;
+    m_musicLock = 0;
+    m_foxyResetT = 0.0f; m_foxyDrainT = 0.0f;
+    m_dropEverything = false;
+    m_signalOut = 0;
+    m_officeTimer = 0.0f;
+    m_shadowRolled = false;
     m_hallMove = 0;
     m_puppetWalking = false;
     m_aiRollT = 0.0f; m_boxRollT = 0.0f; m_puppetRollT = 0.0f; m_occT = 0.0f;
@@ -280,7 +300,6 @@ void FNaF2Game::StartNight(i32 night) {
     // v2.76: the switch to the night card is deferred while the current
     // screen fades out (the dump's per-frame STDT/FADE) — the night's state
     // and the card's dwell start WITH the card, not during the fade.
-    m_cardAfterRare = false;   // v2.166: a normal card -> the office
     RequestScreen(SCR_NIGHTSTART, night);
 }
 
@@ -437,12 +456,18 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
             if (c.room == R_CAM7) { if (hallLit) return false; c.room = R_CAM3; return true; }
             if (c.room == R_CAM3) {
                 if (hallLit) return false;
-                c.room = (rand() % 2 == 0) ? R_HALL2 : R_CAM7;   // decide path coin
+                // v2.169: g241/g242 — the "decide path" counter (g589) is
+                // rolled ONCE A SECOND and the Freddy branches on it: 1 ->
+                // hall stage 2, 2 -> back to cam 7.  The old build rolled a
+                // fresh coin on every movement step.
+                c.room = (m_decidePath == 1) ? R_HALL2 : R_CAM7;
                 return true;
             }
             if (c.room == R_HALL2) {
-                // g244: enters the office ONLY while the monitor is up
-                if (!monUp || m_officeOccupied || m_inDanger) return false;
+                // g244: enters the office while the monitor is up and
+                // nobody occupies it — the dump has NO "in danger" test
+                // here (the old build invented one).
+                if (!monUp || m_officeOccupied) return false;
                 c.room = R_OFFICE; m_freddyUnderTable = true; m_officeOccupied = true;
                 return true;
             }
@@ -480,7 +505,9 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
         case C_OLD_FOXY:
             // g254/255: cam 8 -> hall 1 -> box (both need the light OFF)
             if (c.room == R_CAM8) {
-                if (hallLit) { c.alt3 = 0.0f; return false; }   // g686 drain
+                // g255: he only moves while the hall light is OFF (the
+                // charge itself is drained by g686, in TickAI).
+                if (hallLit) return false;
                 c.room = R_HALL1; return true;
             }
             if (c.room == R_HALL1) {
@@ -502,7 +529,8 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
             if (c.room == R_CAM10) { if (hallLit) return false; c.room = R_HALL1; return true; }
             if (c.room == R_HALL1) { if (hallLit) return false; c.room = R_HALL2; return true; }
             if (c.room == R_HALL2) {
-                if (!monUp || m_officeOccupied || m_inDanger) return false;
+                // g288: viewing > 0 + office occupied == 0 (no in-danger)
+                if (!monUp || m_officeOccupied) return false;
                 c.room = R_OFFICE; m_officeOccupied = true; return true;
             }
             return false;
@@ -516,9 +544,14 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
             if (c.room == R_CAM4)  { c.room = R_CAM2; return true; }
             if (c.room == R_CAM2)  { if (hallLit) return false; c.room = R_CAM6; return true; }
             if (c.room == R_CAM6)  {
-                if (!monUp || m_officeOccupied || m_inDanger) return false;
-                c.room = R_OFFICE; m_officeOccupied = true;
-                m_toyBonnieScare = true; return true;
+                // g293: the toy Bonnie comes in with the monitor DOWN and
+                // the RIGHT vent light off (the old build had both
+                // inverted and demanded the monitor to be UP).
+                if (monUp || m_ventR != 0) return false;
+                c.room = R_OFFICE;
+                m_toyBonnieScare = true;
+                c.alt1 = 100 * (rand() % (m_night > 0 ? m_night : 1)) + 100;  // g293
+                return true;
             }
             return false;
 
@@ -531,8 +564,9 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
             if (c.room == R_HALL1) { if (hallLit) return false; c.room = R_CAM1;  return true; }
             if (c.room == R_CAM1)  { c.room = R_CAM5; return true; }
             if (c.room == R_CAM5)  {
-                if (!monUp || m_officeOccupied || m_inDanger) return false;
-                c.room = R_OFFICE; m_officeOccupied = true; return true;
+                // g300: the toy Chica walks in with NO condition at all
+                // (the old build invented a monitor/danger gate).
+                c.room = R_OFFICE; return true;
             }
             return false;
 
@@ -551,10 +585,14 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
             if (c.room == R_CAM10) { c.room = R_CAM7;  return true; }
             if (c.room == R_CAM7)  { if (hallLit) return false; c.room = R_HALL1; return true; }
             if (c.room == R_HALL1) { if (hallLit) return false; c.room = R_CAM2;  return true; }
-            if (c.room == R_CAM2)  { c.room = (rand() % 2 == 0) ? R_CAM6 : R_CAM1; return true; }
+            // v2.169: g261/g262 — the same "decide path" counter: 1 ->
+            // cam 6, 2 -> cam 01 (the old build rolled a fresh coin per step)
+            if (c.room == R_CAM2)  { c.room = (m_decidePath == 1) ? R_CAM6 : R_CAM1; return true; }
             if (c.room == R_CAM6) {
-                if (!monUp || m_officeOccupied || m_inDanger) return false;
-                c.room = R_OFFICE; m_officeOccupied = true; return true;
+                // g263: viewing > 0 + no flip animation; the dump does
+                // NOT check "office occupied" for him.
+                if (!monUp || m_flipState != 0) return false;
+                c.room = R_OFFICE; return true;
             }
             if (c.room == R_CAM1) {
                 if (hallLit) return false;
@@ -575,8 +613,12 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
             if (c.room == R_CAM3)  { c.room = R_CAM1; return true; }
             if (c.room == R_CAM1)  { c.room = R_CAM5; return true; }
             if (c.room == R_CAM5)  {
-                if (!monUp || m_officeOccupied) return false;
-                c.room = R_OFFICE; m_officeOccupied = true; return true;
+                // g282: viewing > 0 + no flip animation.  The dump NEVER
+                // sets "office occupied" for BB (only the old trio and the
+                // toy Freddy do, g558-561) — the old build let him block
+                // every other animatronic from the office.
+                if (!monUp || m_flipState != 0) return false;
+                c.room = R_OFFICE; return true;
             }
             return false;
 
@@ -613,14 +655,21 @@ void FNaF2Game::RetreatChar(i32 ch) {
         m_officeOccupied = false;
         if (ch == C_OLD_FREDDY) m_freddyUnderTable = false;
         if (ch == C_TOY_BONNIE) m_toyBonnieScare = false;
-        c.room = (ch == C_OLD_FREDDY) ? R_CAM3 :
-                 (ch == C_OLD_BONNIE) ? R_CAM5 :
-                 (ch == C_OLD_CHICA)  ? R_CAM6  :
-                 (ch == C_TOY_FREDDY) ? R_CAM9  :
-                 (ch == C_TOY_BONNIE) ? R_CAM6  :
-                 (ch == C_TOY_CHICA)  ? R_CAM5  :
-                 (ch == C_NEW_FOXY)     ? R_CAM7  : R_NONE;
+        // v2.169: the dump's "stage 0 -> home" destinations are NOT the
+        // rooms the characters came from: g403 the old Freddy -> cam 8,
+        // g404 the old Bonnie -> cam 7, g405 the old Chica -> cam 4,
+        // g416 the toy Freddy -> cam 9, g418/g302 the toy Bonnie -> cam 3,
+        // g419/g420 the toy Chica -> cam 7, g265 the Mangle -> cam 7.
+        c.room = (ch == C_OLD_FREDDY) ? R_CAM8 :
+                 (ch == C_OLD_BONNIE) ? R_CAM7 :
+                 (ch == C_OLD_CHICA)  ? R_CAM4 :
+                 (ch == C_TOY_FREDDY) ? R_CAM9 :
+                 (ch == C_TOY_BONNIE) ? R_CAM3 :
+                 (ch == C_TOY_CHICA)  ? R_CAM7 :
+                 (ch == C_NEW_FOXY)     ? R_CAM7 :
+                 (ch == C_BB)           ? R_CAM10 : R_NONE;
     } else if (c.room == R_HALL1 || c.room == R_HALL2) {
+        // g243: the old Freddy's masked retreat from hall stage 2 -> cam 3
         c.room = (ch == C_OLD_FREDDY) ? R_CAM3 : R_CAM8;
     }
     c.alt1 = 500 + rand() % 500;
@@ -634,6 +683,15 @@ void FNaF2Game::TickAI(f32 dt) {
         for (i32 i = 0; i < C_COUNT; ++i) m_chars[i].ai = 0;
         ApplySchedule(m_chars, m_night, m_timeOfNight);
     }
+    // v2.169: the "Sockpuppet AI" (g637-643) = 1/5/8/9/10/15 by night
+    // (15 from night 7 on).  It is the music box's threat (g359-361: the
+    // box is empty + a 1 s roll Random(20)+1 <= the Puppet's AI -> she
+    // comes out).  The old build never set it, so the Puppet never left
+    // the prize corner and the music box was harmless.
+    {
+        static const i32 kPuppetAI[6] = { 1, 5, 8, 9, 10, 15 };
+        m_chars[C_PUPPET].ai = (m_night >= 6) ? 15 : kPuppetAI[m_night - 1];
+    }
     // caps (g651/652/678-685)
     for (i32 i = 0; i < C_COUNT; ++i) {
         i32 cap = (i == C_OLD_FOXY) ? 17 : (i == C_GOLDEN ? 10 : 15);
@@ -643,11 +701,30 @@ void FNaF2Game::TickAI(f32 dt) {
 
     CharState& foxy = m_chars[C_OLD_FOXY];
     // old Foxy dark-charge (g646/647): +1/s unlit; DOUBLE while masking with
-    // a clear office; drains at cam 8 when the hall is lit (handled above).
+    // a clear office; drains at cam 8 when the hall is lit (g686, below).
     if (m_litQ == 0) {
         f32 rate = 1.0f;
         if (m_maskState == 2 && !m_officeOccupied) rate = 2.0f;
         foxy.alt3 += rate * dt;
+    }
+    // v2.169: g694-696 — the charge is ZEROED every second on the first
+    // night (and on the second night in the hours 12 and 1), so the old
+    // Foxy can never reach the box there.  The old build let him charge
+    // on every night.
+    m_foxyResetT += dt;
+    if (m_foxyResetT >= 1.0f) {
+        m_foxyResetT -= 1.0f;
+        const bool n1 = (m_night == 1);
+        const bool n2early = (m_night == 2 && (m_timeOfNight == 12 || m_timeOfNight == 1));
+        if (n1 || n2early) foxy.alt3 = 0.0f;
+    }
+    // v2.169: g686 — at cam 8 with the hall light ON the charge falls by 1
+    // every 500 ms (the old build reset it to 0 at once).
+    m_foxyDrainT += dt;
+    if (m_foxyDrainT >= 0.5f) {
+        m_foxyDrainT -= 0.5f;
+        if (foxy.room == R_CAM8 && HallLight() && foxy.alt3 > 0.0f)
+            foxy.alt3 -= 1.0f;
     }
 
     // 5 s opportunity rolls (g198-208)
@@ -690,6 +767,34 @@ void FNaF2Game::TickAI(f32 dt) {
             // v2.59: a movement in view = a feed static burst (g333-342)
             if (m_viewing != 0 && m_viewing == c.room)
                 m_moveStatic = (f32)(20 + rand() % 100) / 100.0f;
+            // v2.169: the FOOTSTEPS (g539-555).  The dump's "cam 01"
+            // object carries the step counters: alterable[5] picks
+            // walk1..walk5 (ch 15) for everybody, alterable[12] picks
+            // metalwalk1..metalwalk3 (ch 19) for the new Foxy and
+            // alterable[1] picks echo1/echo4b/echo3b (ch 14) for the
+            // balloon boy.  The zones are "hear footsteps" (the hall
+            // stages) and "close by" (the hall, the office and the box).
+            if (c.room == R_HALL1 || c.room == R_HALL2) {
+                if (i == C_NEW_FOXY) {
+                    static const char* const kMetal[3] = {
+                        "snd_metalwalk2", "snd_metalwalk1", "snd_metalwalk3"
+                    };
+                    Sfx(kMetal[rand() % 3], false, 19, 100);   // g553-555
+                } else {
+                    static const char* const kWalk[5] = {
+                        "snd_walk1", "snd_walk2", "snd_walk3",
+                        "snd_walk4", "snd_walk5"
+                    };
+                    Sfx(kWalk[rand() % 5], false, 15, 100);    // g548-552
+                }
+            }
+            if (i == C_BB) {
+                // g470-473: the balloon boy's step echoes
+                static const char* const kEcho[3] = {
+                    "snd_echo1", "snd_echo4b", "snd_echo3b"
+                };
+                Sfx(kEcho[rand() % 3], false, 14, 100);
+            }
         } else {
             c.alt0 = 1;   // stays armed; retried next roll
         }
@@ -726,15 +831,32 @@ void FNaF2Game::TickAI(f32 dt) {
     }
     if (m_hallMove > 0) m_hallMove -= 1;
 
-    // old Freddy monitor-up timer (g620/621 + g407-410): while he is at
-    // hall stage 2 and you keep the monitor up too long -> straight to box
+    // v2.169: the old Freddy's monitor-up timer (g620/g621 + g407-410).
+    // The dump's alterable[25] counts SECONDS with the monitor up (g621:
+    // a 1000 ms timer) and is cleared when it goes down (g620).  When it
+    // passes 20*Random(night)+2 the old Freddy, the old Bonnie, the old
+    // Chica and the toy Freddy go to the box (g407-410) — the old build
+    // counted frames, used 3-8 seconds instead of 22-122, re-rolled the
+    // limit every frame and only watched the old Freddy in hall stage 2.
     {
         CharState& f = m_chars[C_OLD_FREDDY];
-        if (f.room == R_HALL2 && m_viewing != 0) {
+        if (m_viewing != 0) {
             f.alt25 += dt;
-            const f32 limit = 2.0f + 20.0f * (f32)((rand() % m_night) + 1) / 20.0f;
-            if (f.alt25 >= limit) { f.room = R_BOX; f.alt25 = 0.0f; }
-        } else f.alt25 = 0.0f;
+            if (f.alt25 >= (f32)(20 * (rand() % (m_night > 0 ? m_night : 1)) + 2)) {
+                for (i32 i = 0; i < C_COUNT; ++i) {
+                    CharState& c = m_chars[i];
+                    if (c.room != R_OFFICE) continue;
+                    if (i != C_OLD_FREDDY && i != C_OLD_BONNIE &&
+                        i != C_OLD_CHICA && i != C_TOY_FREDDY) continue;
+                    c.room = R_BOX;
+                    c.alt0 = 0;
+                    c.alt1 = 500 * (rand() % (m_night > 0 ? m_night : 1)) + 500;
+                }
+                f.alt25 = 0.0f;
+            }
+        } else {
+            f.alt25 = 0.0f;   // g620: the monitor is down -> the counter clears
+        }
     }
 
     // v2.168: the old Foxy at the box — the dump's g255 puts him there
@@ -747,9 +869,23 @@ void FNaF2Game::TickAI(f32 dt) {
             DispatchAttack(C_OLD_FOXY);
         }
     }
-    // the NEW FOXY at the box = attack (g267/268: who got you = 5)
+    // v2.169: the NEW FOXY (the Mangle) at the box — g574: a 1 s timer +
+    // Random(20)==1 sets his alterable[6]; g575: with the monitor DOWN
+    // and that flag set he attacks (who got you = 5).  The old build
+    // attacked him the moment he reached the box.
     if (m_chars[C_NEW_FOXY].room == R_BOX && m_attacker == 0 && m_scareT < 0.0f) {
-        DispatchAttack(C_NEW_FOXY);
+        m_mangleT += dt;
+        if (m_mangleT >= 1.0f) {
+            m_mangleT -= 1.0f;
+            if (m_viewing != 0) {
+                if ((rand() % 20) == 0) m_mangleAlt6 = 1;   // g574
+            } else if (m_mangleAlt6 == 1) {
+                m_mangleAlt6 = 0;
+                DispatchAttack(C_NEW_FOXY);                 // g575
+            }
+        }
+    } else {
+        m_mangleT = 0.0f;
     }
     // Puppet at the box = attack (g439)
     if (m_chars[C_PUPPET].room == R_BOX && m_attacker == 0 && m_scareT < 0.0f) {
@@ -784,10 +920,15 @@ void FNaF2Game::TickDanger(f32 dt) {
                 m_dangerFrames = 0.0f;
             }
         } else if (ch == C_TOY_BONNIE) {
-            // g411: toy Bonnie + monitor UP -> straight to the box
-            if (m_viewing != 0 && m_attacker == 0 && m_scareT < 0.0f) {
+            // v2.169: g411 — the toy Bonnie + the monitor UP + his
+            // alterable[1] == 0 goes to the BOX; the kill itself is the
+            // dump's box rule (g431: the flip-down animation, g566: a
+            // 10 s timer with the monitor up).  The old build killed him
+            // on the spot.
+            if (m_viewing != 0 && m_attacker == 0 && m_scareT < 0.0f &&
+                m_chars[ch].alt1 == 0) {
                 m_chars[ch].room = R_BOX;
-                DispatchAttack(C_TOY_BONNIE);   // v2.114: the char, not the raw id
+                m_toyBonnieScare = false;
             }
         } else if (ch == C_NEW_FOXY) {
             // v2.117: the new Foxy in the office (g267): without the mask
@@ -798,6 +939,36 @@ void FNaF2Game::TickDanger(f32 dt) {
             }
         }
     }
+
+    // v2.169: the RADIO STATIC (g576-583).  The dump starts "elec
+    // garble" on channel 16 with the volume 0 and then follows the new
+    // Foxy: in the office 40 (the monitor down) / 25 (the monitor up),
+    // at the got-you box 60 / 40 and 25 while he is on the feed you are
+    // watching; everywhere else 0.
+    {
+        i32 garble = 0;
+        const i32 nf = m_chars[C_NEW_FOXY].room;
+        if (nf == R_OFFICE)        garble = (m_viewing == 0) ? 40 : 25;   // g577/g578
+        else if (nf == R_BOX)      garble = (m_viewing == 0) ? 60 : 40;   // g579/g580
+        else if (m_viewing != 0 && m_viewing == nf) garble = 25;          // g582
+        ChVol(16, garble);
+    }
+    // v2.169: the BREATHING (g720-735).  The dump's "close by" zone
+    // (the hall stages, the office and the got-you box) turns the
+    // With_S2 loop (ch 31) up to 50; it is cleared every second.
+    {
+        bool closeBy = false;
+        for (i32 i = 0; i < C_COUNT; ++i) {
+            const i32 r = m_chars[i].room;
+            if (r == R_HALL1 || r == R_HALL2 || r == R_OFFICE || r == R_BOX) {
+                closeBy = true; break;
+            }
+        }
+        ChVol(31, closeBy ? 50 : 0);
+    }
+    // v2.169: the MUSIC BOX's own loop (g648): the jack-in-the-box is
+    // only audible while the sock puppet is in her corner (cam 11).
+    ChVol(18, (m_chars[C_PUPPET].room == R_CAM11) ? 75 : 0);
 
     // v2.168: the BOX rules (g421-434, g423-426, g592-595) — they must run
     // even when the danger pipeline is over (the character is AT THE BOX
@@ -894,16 +1065,24 @@ void FNaF2Game::TickDanger(f32 dt) {
 }
 
 void FNaF2Game::TickMusicBox(f32 dt, bool winding) {
-    // winding (g491/492): hold the button on CAM 11: +5/frame, windup2 0.5 s
+    // v2.169: the WIND LOCK (g492/g502).  While the button is held the
+    // dump sets the button's alterable[1] := 10 every frame (g492) and
+    // g502 takes one off it again; the drain groups (g494-501) only run
+    // while that counter is 0 — so the box does not run down while you
+    // are winding it (and for ~9 frames after you let go).
     if (winding) {
         m_musicGauge += 5.0f * dt * 60.0f;
+        m_musicLock = 10;
         m_musicWindT += dt;
         if (m_musicWindT >= 0.5f) { m_musicWindT -= 0.5f; Sfx("snd_windup2", false, 12, 80); }
         if (m_musicGauge < 300.0f) m_musicGauge = 300.0f;   // g506 snap
-    } else {
+    }
+    if (m_musicLock > 0) m_musicLock -= 1;   // g502
+    if (!winding) {
         // drain per 50 ms (g494-501), paused on night-1 12-1 AM (g494/g606)
+        // and while the wind lock is up (g492/g502)
         const bool n1frozen = (m_night == 1 && (m_timeOfNight == 12 || m_timeOfNight == 1));
-        if (!n1frozen) {
+        if (!n1frozen && m_musicLock == 0) {
             m_musicDrainAcc += dt;
             while (m_musicDrainAcc >= 0.05f) {
                 m_musicDrainAcc -= 0.05f;
@@ -913,6 +1092,10 @@ void FNaF2Game::TickMusicBox(f32 dt, bool winding) {
     }
     if (m_musicGauge > (f32)kMusicMax) m_musicGauge = (f32)kMusicMax;
     if (m_musicGauge < 0.0f) m_musicGauge = 0.0f;
+    // v2.169: g606/g607 — on the FIRST night the box is REFILLLED to 2000
+    // in the hours 12 and 1 (the old build only froze the drain there).
+    if (m_night == 1 && (m_timeOfNight == 12 || m_timeOfNight == 1))
+        m_musicGauge = (f32)kMusicMax;
 
     // v2.143: "You Soothed" (the Xbox One set id 17, slot 6) — the wind
     // level stays strictly above 50% for ALL of Night 4; the flag resets
@@ -961,16 +1144,29 @@ void FNaF2Game::TickMask(f32 dt, bool wantMask) {
         if (on  && m_toxic < 20) m_toxic += 1;
         if (!on && m_toxic > 0)  m_toxic -= 1;
     }
-    // BB/new-Foxy mask-defense (g178/g265): 10% per second
+    // v2.169: g710/g712 — the "maxed mask" counter: it latches when the
+    // toxic reaches 20 and clears only when the toxic is back at 0.  The
+    // dump's "toxic bar" (objInfo 210) and the red flash (objInfo 211)
+    // are placed OUTSIDE the visible office area (x = -20, y = 800 in the
+    // 1600x768 frame), so the port keeps the counter and not the art.
+    if (m_toxic >= 20) m_maxedMask = 1;
+    if (m_maxedMask == 1 && m_toxic == 0) m_maxedMask = 0;
+    // v2.169: the mask's retreats are a 1 s TIMER + Random(10)==1 — ten
+    // percent A SECOND (g178 the BB -> cam 10, g265 the Mangle -> cam 7,
+    // g304 the toy Chica -> cam 7).  The old build rolled it EVERY FRAME,
+    // so a masked BB left the office within a couple of frames.
     if (on) {
-        m_boxRollT += 0.0f;   // (the box race is in TickDanger)
-        for (i32 i = 0; i < C_COUNT; ++i) {
-            if (m_chars[i].room != R_OFFICE) continue;
-            if ((i == C_BB || i == C_NEW_FOXY || i == C_TOY_CHICA || i == C_TOY_BONNIE) &&
-                (rand() % 100) < 10) {
-                RetreatChar(i);
+        m_maskRetreatT += dt;
+        if (m_maskRetreatT >= 1.0f) {
+            m_maskRetreatT -= 1.0f;
+            for (i32 i = 0; i < C_COUNT; ++i) {
+                if (m_chars[i].room != R_OFFICE) continue;
+                if (i != C_BB && i != C_NEW_FOXY && i != C_TOY_CHICA) continue;
+                if ((rand() % 10) == 0) RetreatChar(i);
             }
         }
+    } else {
+        m_maskRetreatT = 0.0f;
     }
 }
 
@@ -1014,8 +1210,19 @@ void FNaF2Game::TickLights(f32 dt, bool lightHeld, bool lightPressed,
     // (g610: viewing == 0 and not in danger). Lighting it with the
     // flashlight is what gives it away (g613: the "viewing hall light"
     // counter == 1) -> the golden freddy attacks.
-    if (!m_yellowBear && m_viewing != 0 && m_chars[C_GOLDEN].ai > 20)
-        m_yellowBear = true;   // the create is a one-shot in the dump
+    // v2.169: the dump's rule is a ROLL against the golden's AI (g201:
+    // a 5 s timer + Random(20) < the golden's AI + viewing > 0 + no
+    // decoy yet + no flip animation).  The old build compared the AI
+    // statically (> 20) while the dump caps it at 10 (g651/g652) and
+    // zeroes it before night 6 (g626) — so the decoy, and with it the
+    // whole golden chain, never appeared.
+    m_goldenRollT += dt;
+    if (m_goldenRollT >= 5.0f) {
+        m_goldenRollT -= 5.0f;
+        if (!m_yellowBear && m_viewing != 0 && m_flipState == 0 &&
+            (rand() % 20) < m_chars[C_GOLDEN].ai)
+            m_yellowBear = true;   // g201: the create
+    }
     // v2.115: the paper pals wait in cam 4 and walk into the office when
     // you watch that camera (g277: "your view" == cam 4 -> pos rel "in
     // office"); the drawing is shown in the office (g481).
@@ -1180,14 +1387,28 @@ void FNaF2Game::TickOffice(f32 dt, const FNaF2Inputs& in) {
     {
         const f32 kFlipUpDur   = 11.0f * (100.0f / 90.0f / 60.0f);   // speed 90
         const f32 kFlipDownDur = 11.0f * (100.0f / 50.0f / 60.0f);   // speed 50
-        if (in.aPressed && m_maskState == 0 && m_flipState == 0) {
+        // v2.169: g147 — the monitor button is refused while the mask is
+        // up, while the panel is already moving, while you are in danger
+        // and while you are being attacked.  The old build only checked
+        // the mask and the flip.
+        if (in.aPressed && m_maskState == 0 && m_flipState == 0 &&
+            m_inDanger == 0 && m_attacker == 0) {
             if (m_viewing == 0) {
                 m_flipState = 1; m_flipT = 0.0f;      // raising
+                m_shadowRolled = false;               // g630: the guard resets
                 Sfx("snd_STEREO_CASSETTE__90097704", false, 7, 80);
             } else {
                 m_flipState = 2; m_flipT = 0.0f;      // lowering
                 m_viewing = 0;
                 Sfx("snd_STEREO_CASSETTE__90097701", false, 7, 80);
+                // v2.169: g629/g630 — the SHADOW BONNIE.  Every time the
+                // monitor goes down there is a 1-in-1 000 000 chance that
+                // he appears in the office (g627); he lives 4 s (g628) and
+                // the flashlight drives him away (g631).
+                if (!m_shadowRolled) {
+                    m_shadowRolled = true;
+                    if ((rand() % 1000000) == 0) m_shadowT = 4.0f;
+                }
             }
         }
         if (m_flipState != 0) {
@@ -1195,7 +1416,14 @@ void FNaF2Game::TickOffice(f32 dt, const FNaF2Inputs& in) {
             const f32 dur = (m_flipState == 1) ? kFlipUpDur : kFlipDownDur;
             if (m_flipT >= dur) {
                 m_flipT = 0.0f;
-                if (m_flipState == 1) m_viewing = 9;   // the raise is done -> cam 9 (g149)
+                // v2.169: g149/g150/g151 — the raise lands on cam 9 (cam 7
+                // on the seventh night) when nothing was viewed yet, and
+                // otherwise on the "last viewed" camera that g155 remembers
+                // every 200 ms.  The old build always landed on cam 9.
+                if (m_flipState == 1) {
+                    if (m_lastViewed > 0) m_viewing = m_lastViewed;
+                    else m_viewing = (m_night == 7) ? 7 : 9;
+                }
                 m_flipState = 0;
             }
         }
@@ -1209,12 +1437,99 @@ void FNaF2Game::TickOffice(f32 dt, const FNaF2Inputs& in) {
         Sfx("snd_COMPUTER_DIGITAL_L2076605", false, 4, 80);
     }
 
+    // v2.169: the dump's three counters with a timer of their own:
+    //   g155 — "last viewed" remembers the camera every 200 ms, so the
+    //          monitor comes back up on the camera you were watching.
+    //   g589 — the "decide path" coin is rolled ONCE A SECOND; the old
+    //          Freddy (g241/g242) and the new Foxy (g261/g262) branch on
+    //          it.  The old build rolled a fresh coin on every step.
+    //   g557 — "office occupied" clears itself after 490 ms.  It is NOT a
+    //          sticky flag: the old build kept it until the character
+    //          left, which blocked the office for good.
+    if (m_viewing != 0) {
+        m_lastViewT += dt;
+        if (m_lastViewT >= 0.2f) { m_lastViewT -= 0.2f; m_lastViewed = m_viewing; }
+    } else {
+        m_lastViewT = 0.0f;
+    }
+    m_decideT += dt;
+    if (m_decideT >= 1.0f) { m_decideT -= 1.0f; m_decidePath = 1 + (rand() % 2); }
+    m_occT += dt;
+    if (m_occT >= 0.49f) { m_occT -= 0.49f; m_officeOccupied = false; }
+
+    // v2.169: g477/g478 — the "drop button" drops whatever you hold: the
+    // monitor (when it is fully up and the mask is off) or the mask (when
+    // it is fully on and nothing is happening).
+    if (in.dropPressed) {
+        if (m_viewing != 0 && m_flipState == 0 && m_maskState == 0)
+            m_dropEverything = true;
+        else if (m_maskState == 2 && m_viewing == 0 && m_inDanger == 0)
+            m_dropEverything = true;
+    }
+    // v2.169: g562-565 — every 10 s, a character that has been standing
+    // in the office while you watch the cameras makes the game drop the
+    // monitor (g148) and the mask (g163).
+    m_officeTimer += dt;
+    if (m_officeTimer >= 10.0f) {
+        m_officeTimer -= 10.0f;
+        if (m_viewing != 0) {
+            for (i32 i = 0; i < C_COUNT; ++i) {
+                if (m_chars[i].room != R_OFFICE) continue;
+                if (i != C_OLD_FREDDY && i != C_OLD_BONNIE &&
+                    i != C_OLD_CHICA && i != C_TOY_FREDDY) continue;
+                m_dropEverything = true;
+                break;
+            }
+        }
+    }
+    // the "drop everything" flag itself (g439/g480/g562-565/g477-478):
+    // it forces the monitor down (g148) and the mask up (g163).
+    if (m_dropEverything) {
+        m_dropEverything = false;
+        if (m_viewing != 0) {
+            m_flipState = 2; m_flipT = 0.0f;
+            m_viewing = 0;
+            Sfx("snd_STEREO_CASSETTE__90097701", false, 7, 80);
+        }
+        if (m_maskState == 2) {
+            m_maskState = 0;
+            Sfx("snd_FENCING_42_GEN-HDF10953", false, 7, 80);
+        }
+    }
+
     TickMask(dt, in.maskHeld);
     TickLights(dt, in.lightHeld, in.lbPressed,
                in.ventLightLHeld, in.ventLightRHeld);
     TickMusicBox(dt, in.windHeld && m_viewing == 11);
     TickAI(dt);
     TickDanger(dt);
+
+    // v2.169: g633 — when the blackout has lasted 30 frames the camera
+    // signal drops for 200 frames (the dump's "your view".alterable[1]),
+    // the random image is cleared and the metal-run sound plays.
+    if (m_blackoutTimer >= 30) {
+        m_blackoutTimer = 0;
+        m_randomImage = 0;
+        m_signalOut = 200;
+        Sfx("snd_metalrun", false, 15, 100);
+    }
+    if (m_signalOut > 0) {
+        m_signalOut -= 1;
+        ChVol(9, 60);          // g343: the "stare" sound while the signal is out
+    } else {
+        ChVol(9, 0);
+    }
+
+    // v2.169: g627/g628/g631 — the Shadow Bonnie: 4 s in the office, the
+    // flashlight drives him away, otherwise the application ENDS.
+    if (m_shadowT >= 0.0f) {
+        if (m_litQ) {
+            m_shadowT = -1.0f;               // g631
+        } else {
+            m_shadowT -= dt;
+            if (m_shadowT < 0.0f) m_exitRequested = true;   // g628
+        }
+    }
 
     // scare phase: the attack animation plays, then the dump's gameover
     // screen (frame 6) — v2.62: the death leaves the office for the face
@@ -1439,17 +1754,25 @@ void FNaF2Game::Tick(f32 dt, const FNaF2Inputs& in) {
                 SfxStop("snd_static2"); SfxStop("snd_The_Sand_Temple_Loop_G");
                 Sfx("snd_blip3", false, 3, 100);
                 m_rareRoll = 1 + (rand() % 1000);
+                ++m_cardVisits;    // g10: the card's GLOBAL "Active" counter
             }
             m_cardT += dt;
-            if (m_cardT >= 2.6f) {
-                if (m_rareRoll == 1) { RequestScreen(SCR_RARE3); m_scratchT = 0.0f; }
-                // v2.166: the card's fallback edge (the dump's frame 2
-                // group 11 -> frame 6 "gameover") — in the dump that edge
-                // is what the rare1 round-trip falls into, and frame 6
-                // is the door to the 8-bit hub (1/1000).  The port keeps
-                // the card -> office bridge for the normal case.
-                else if (m_cardAfterRare) { RequestScreen(SCR_GAMEOVER); m_cardT = 0.0f; }
-                else { RequestScreen(SCR_OFFICE); m_cardT = 0.0f; }
+            // v2.169: the card's FALLBACK edge (the dump's frame 2 groups
+            // 11/12) fires only after the global counter passes 130 — the
+            // card's "Active" object is a GLOBAL object (handle 11) whose
+            // alterable[0] counts the card visits, so the rare1 (g12) and
+            // the "gameover" face (g11) are a DEEP easter egg, not a
+            // per-night 1/1000.  The old build fired the rare1 on every
+            // card (1/1000) and reached the face only through that rare
+            // round-trip, which made the 8-bit chain 1e-6 instead of
+            // the dump's 1e-3 per card.
+            if (m_cardT >= kCardSeconds) {
+                if (m_cardVisits > 130) {
+                    if (m_rareRoll == 1) { RequestScreen(SCR_RARE3); m_scratchT = 0.0f; }
+                    else { RequestScreen(SCR_GAMEOVER); m_cardT = 0.0f; }
+                } else {
+                    RequestScreen(SCR_OFFICE); m_cardT = 0.0f;   // the next-frame bridge
+                }
             }
             break;
         }
@@ -1607,11 +1930,9 @@ void FNaF2Game::Tick(f32 dt, const FNaF2Inputs& in) {
             if (m_cardT >= 10.0f || in.aPressed || in.bPressed) {
                 SfxStop("snd_popstatic");
                 m_cardT = 0.0f;              // re-enter the card (fresh roll)
-                // v2.166: the card that comes back from the rare1 screen
-                // falls into the card's fallback edge (frame 2's group 11
-                // -> frame 6 "gameover") — the dump's only road to the
-                // 8-bit hub.
-                m_cardAfterRare = true;
+                // v2.169: the card comes back from the rare1 screen and
+                // its global counter is now past 130 -> the card's
+                // fallback edge (g11) -> the face -> the 8-bit hub.
                 RequestScreen(SCR_NIGHTSTART);
             }
             break;
@@ -1619,13 +1940,19 @@ void FNaF2Game::Tick(f32 dt, const FNaF2Inputs& in) {
         case SCR_GAMEOVER:
             // dump frame 6: StopAll, the rare 1/1000 roll, 10 s / any key ->
             // title, rare -> the 8-bit hub
-            if (m_cardT == 0.0f) {
+            // v2.169: the roll belongs to THIS frame's start (g4) — the old
+            // build tied it to m_cardT == 0, which never happens (the
+            // card's 1010 ms fade leaves m_cardT at ~1.01), so the face
+            // screen reused the card's roll.
+            if (!m_gameoverRolled) {
+                m_gameoverRolled = true;
                 m_rareRoll = 1 + (rand() % 1000);
             }
             m_cardT += dt;
             if (m_cardT >= 10.0f || in.aPressed || in.bPressed) {
                 if (m_rareRoll == 1) StartMinigame(1);
                 else { RequestScreen(SCR_TITLE); m_cardT = 0.0f; }
+                m_gameoverRolled = false;   // the next visit rolls again (g4)
             }
             break;
 
@@ -2192,21 +2519,29 @@ void FNaF2Game::MgStep(const FNaF2Inputs& in, i32 stepPx) {
 bool FNaF2Game::HubObstacleAt(f32 x, f32 y) const {
     // the room's furniture (v2.148: the dump's per-room set, table driven)
     const HubRoomDress& dr = HubDressOf(m_mg.v, m_mg.h);
-    // party tables (two per room, the dump's groups 41-45)
+    // v2.169: the obstacles follow the furniture's REAL rectangles now
+    // (the dump's frame-19 layout).  The dump's own collision masks are
+    // not exported by the dumper, so the rectangles are the images'
+    // bounding boxes plus the port's 20 px slack — an approximation that
+    // is labelled as such in docs/FNAF2_DUMP_REVIEW.md.
+    // party tables (355x220, the dump's groups 41-45)
     if (dr.props & 1) {
-        static const f32 kTable[4][4] = { {294,190,90,60}, {737,190,90,60}, {737,410,90,60}, {294,410,90,60} };
+        static const f32 kTable[4][4] = { {118,101,355,220}, {561,101,355,220},
+                                          {561,321,355,220}, {118,321,355,220} };
         for (i32 i = 0; i < 4; ++i)
             if (x >= kTable[i][0] - 20.0f && x <= kTable[i][0] + kTable[i][2] + 20.0f &&
                 y >= kTable[i][1] - 20.0f && y <= kTable[i][1] + kTable[i][3] + 20.0f) return true;
     }
-    if (dr.props & 2) {   // the table fan
-        if (x > 700.0f && x < 800.0f && y > 400.0f && y < 500.0f) return true;
+    if (dr.props & 2) {   // the table fan (355x307)
+        if (x > 553.0f && x < 948.0f && y > 282.0f && y < 629.0f) return true;
     }
-    if (dr.props & 4) {   // the stage
-        if (x > 440.0f && x < 700.0f && y > 250.0f && y < 380.0f) return true;
+    if (dr.props & 4) {   // the stage (626x386)
+        if (x > 193.0f && x < 859.0f && y > 25.0f && y < 451.0f) return true;
     }
-    if (dr.props & 32) {  // the dead bots
-        if (x > 150.0f && x < 320.0f && y > 470.0f && y < 580.0f) return true;
+    if (dr.props & 32) {  // the dead bots (161x145 / 160x185 / 185x190)
+        if (x >  97.0f && x < 278.0f && y > 427.0f && y < 592.0f) return true;
+        if (x > 191.0f && x < 371.0f && y > 165.0f && y < 370.0f) return true;
+        if (x > 702.0f && x < 907.0f && y >  66.0f && y < 276.0f) return true;
     }
     return false;
 }
@@ -2309,7 +2644,9 @@ void FNaF2Game::TickEightBit(f32 dt, const FNaF2Inputs& in) {
         if (m_mg.heT >= 0.5f) {
             m_mg.heT = 0.0f;
             m_mg.heX += 10.0f * m_mg.heDir;
-            if (m_mg.heX > 560.0f || m_mg.heX < 340.0f) m_mg.heDir = -m_mg.heDir;
+            // v2.169: g67/g69 — the sign swings +-10 px around its dump
+            // position (447,514), so the range is 437..457
+            if (m_mg.heX > 457.0f || m_mg.heX < 437.0f) m_mg.heDir = -m_mg.heDir;
         }
     }
     // the Puppet chaser: 50 px per 0.5 s, 10 steps, then gone (groups 90-95)
@@ -2386,7 +2723,9 @@ void FNaF2Game::TickMg1(f32 dt, const FNaF2Inputs& in) {
         m_mg.letters += 1;
     }
 
-    MgStep(in, 15);
+    // v2.169: the dump's groups 13-16 move the hit box 20 px per 200 ms
+    // (the old build used 15 px).
+    MgStep(in, 20);
 
     // the kids' sadness (groups 11-16): +1/s; the bear feeding resets it
     m_mg.kidT += dt;

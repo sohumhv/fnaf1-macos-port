@@ -70,6 +70,11 @@ struct FNaF2Inputs {         // translated from GameInput by the module
     // the customize mode-cycle edges
     bool mgUp, mgDown, mgLeft, mgRight;
     bool lbPressed, rbPressed;
+    // v2.169: the dump's THIRD on-screen button — the "drop button"
+    // (objInfo 108, g477/g478): it drops whatever you are holding (the
+    // monitor or the mask).  The dump clicks it with the mouse; the port
+    // has no cursor (v2.61), so the B button takes its place.
+    bool dropPressed;
     f32  lookDirY;           // stick Y (-1 down..+1 up) for the dream pan
 
     FNaF2Inputs() : aPressed(false), bPressed(false), upPressed(false),
@@ -78,7 +83,8 @@ struct FNaF2Inputs {         // translated from GameInput by the module
                     ventLightLHeld(false), ventLightRHeld(false),
                     lookDir(0.0f),
                     mgUp(false), mgDown(false), mgLeft(false), mgRight(false),
-                    lbPressed(false), rbPressed(false), lookDirY(0.0f) {}
+                    lbPressed(false), rbPressed(false), dropPressed(false),
+                    lookDirY(0.0f) {}
 };
 
 // Audio hooks the module fills (all optional). Volumes are 0..100
@@ -238,6 +244,19 @@ public:
     };
 
     // characters (being attacked by ids: 1..9, 12 — dump G421-449)
+    //
+    // v2.169: the DUMP's own names are generic, and the mapping is
+    // proven by the dump itself (g622, the custom-night setup):
+    //   "old freddy/bonnie/chica/foxy"  -> the originals
+    //   "new freddy/bonnie/chica"        -> the TOYS (their AI counters
+    //        are literally "toy freddy AI" / "toy bonnie AI" /
+    //        "toy chica AI", objects 186/187/188)
+    //   "new foxy"                       -> MANGLE: g622 copies the
+    //        counter "mangle AI" (object 189) into "new Foxy AI"
+    //   "balloon boy" -> BB, "sockpuppet" -> the Puppet,
+    //   "golden" -> Golden Freddy, "paper pals" -> the paper-pals trio.
+    // Funtime Foxy is NOT in this build ("funtime" occurs nowhere in the
+    // dump) and FNAF2's custom night has no slider for him either.
     enum Char {
         C_OLD_FREDDY = 0, C_OLD_BONNIE, C_OLD_CHICA, C_OLD_FOXY,
         C_TOY_BONNIE, C_TOY_CHICA, C_TOY_FREDDY, C_NEW_FOXY,
@@ -354,6 +373,7 @@ public:
     f32    GetNightElapsed() const { return m_nightT; }       // the 20 s face timer
     i32    GetToxic()           const { return m_toxic; }
     i32    GetBlackoutTimer()   const { return m_blackoutTimer; }
+    i32    GetSignalOut()       const { return m_signalOut; }
     // v2.162: the dump's "viewing hall light" counter (g354): the light
     // is on AND the monitor is down (the office's hall light).  It is
     // that counter which freezes the hall entries and which gives the
@@ -481,6 +501,18 @@ private:
     f32    m_ventLT, m_ventRT; // auto-off timers
     i32    m_toxic;            // 0..20 cosmetic
     f32    m_toxicAcc;
+    i32    m_maxedMask;        // g710/g712: the toxic bar is maxed (red)
+    i32    m_lastViewed;       // g155: the camera the monitor returns to
+    i32    m_decidePath;       // g589: the 1/2 coin, rolled once a second
+    f32    m_decideT;
+    f32    m_lastViewT;
+    i32    m_musicLock;        // g492/g502: the music box's wind lock
+    f32    m_foxyResetT;       // g694-696: the old Foxy's charge reset
+    f32    m_foxyDrainT;       // g686: the cam-8 charge drain
+    bool   m_dropEverything;   // g439/g480/g562-565/g477-478
+    i32    m_signalOut;        // g633: the 200-frame "signal out"
+    f32    m_officeTimer;      // g562-565: the 10 s office timer
+    bool   m_shadowRolled;     // g630: the Shadow Bonnie's one-shot guard
     i32    m_blackoutTimer;
     i32    m_randomImage;
     i32    m_glitchImg;        // v2.143: the Puppet cam flash image (0 none)
@@ -492,6 +524,14 @@ private:
     i32    m_mangleView;       // Active 20 value in office
     bool   m_toyBonnieScare;   // Active 19 (toy Bonnie office sprite)
     f32    m_moveStatic;       // feed static burst 0..1
+    // v2.169: the golden's decoy roll timer (g201: every 5 s while the
+    // monitor is up, Random(20) < the golden's AI creates the yellowbear)
+    f32    m_goldenRollT;
+    // v2.169: the mask's 1 s retreat timer (g178/g265/g304)
+    f32    m_maskRetreatT;
+    // v2.169: the Mangle's box timer + his alterable[6] (g574/g575)
+    f32    m_mangleT;
+    i32    m_mangleAlt6;
     i32    m_hallMove;         // v2.162: the dump's "hall movement"
                                // counter (300 frames of blur after a
                                // character crosses the hall - g697-700)
@@ -520,7 +560,12 @@ private:
     // the "gameover" face screen (frame 6), which is the door to the
     // 8-bit hub (frame 19, 1/1000).  That is the dump's only route into
     // the 8-bit chain, and the death no longer provides one.
-    bool   m_cardAfterRare;
+    // v2.169: the card's GLOBAL visit counter (the dump's global "Active"
+    // object, g10) — past 130 the card's fallback edge (g11/g12) opens
+    // the rare1 / the "gameover" face, and the face is the door to the
+    // 8-bit hub (1/1000, g4 + g6/g7).
+    i32    m_cardVisits;
+    bool   m_gameoverRolled;
     f32    m_time;
     f32    m_aiRollT;          // 5 s opportunity timer
     f32    m_boxRollT;         // 1 s box-race timer

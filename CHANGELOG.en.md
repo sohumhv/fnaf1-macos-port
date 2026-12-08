@@ -3,6 +3,71 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.169 — FNAF2: the whole dump reviewed, the missing counters and the hub's real furniture
+
+- **The FNAF2 dump has been read end to end** (27 frames, 1301 groups, 804
+  textures, 66 sounds, 452 objects). The verdict for every item is now in
+  `docs/FNAF2_DUMP_REVIEW.md` — what the port does by the dump, what it
+  approximates and why.
+- **The dump's expression encoding is decoded** (`act #31` = assign,
+  `#32` = add, `#33` = **subtract**; `System(type=-1,num=1),N` = `Random(N)`;
+  the operators 2/6 = `+`, 4/8 = `*`). Several port rules were inverted
+  because of it:
+  - **the old Foxy's charge** at cam 8 with the hall light on is now
+    **-1 every 500 ms** (g686) instead of an instant reset to zero;
+  - **"decide path"** is now a coin rolled **once a second** (g589) and the
+    old Freddy (g241/g242) and the new Foxy (g261/g262) branch on it — the
+    port used to roll a fresh coin on every movement step;
+  - **the music box's wind lock** (g492/g502) blocks the drain while you
+    wind it, and on the **first night** the box is **refilled to 2000** in
+    the hours 12 and 1 (g606/g607) instead of only freezing;
+  - **the old Foxy's charge is zeroed every second** on the first night
+    (and on the second night at 12/1 AM) — g694-696 — so he can never
+    reach the box there.
+- **The missing counters are in:**
+  - **"last viewed"** (g155) — the monitor comes back up on the camera you
+    were watching (g149/g150/g151: cam 9, cam 7 on night 7);
+  - **"office occupied"** clears itself after 490 ms (g557) — it is not a
+    sticky flag, and the old build blocked the office for good;
+  - **"maxed mask"** (g710/g712) latches when the toxic meter reaches 20.
+- **"Drop everything" (g148/g163/g439/g480/g562-565):** every 10 s a
+  character standing in the office while you watch the cameras makes the
+  game **force the monitor down and the mask up**, and the dump's third
+  on-screen button ("drop button", g477/g478) does the same on demand — in
+  the port it is the **B button** (the port has no cursor).
+- **The monitor button's guards (g147):** it no longer opens while you are
+  in danger or being attacked.
+- **Shadow Bonnie (g627-631) finally happens:** every time the monitor goes
+  down there is a 1-in-1 000 000 chance that he appears in the office; he
+  lives 4 s, the flashlight drives him away, otherwise the application
+  ends. The port had the state and the art but never rolled it.
+- **The missing sounds (g470-473, g539-555, g576-583, g720-735):**
+  footsteps (`walk1-5`), the metal steps of the new Foxy
+  (`metalwalk1-3`), the balloon boy's echoes (`echo1/3b/4b`), the radio
+  static that follows the new Foxy (`elec garble`, channel 16) and the
+  `With_S2` breathing that starts when somebody is close by.
+- **The dump's character names are generic, and the mapping is proven by
+  the dump itself** (g622, the custom-night setup): "new freddy/bonnie/
+  chica" are the TOYS (their AI counters are literally "toy freddy AI" …
+  ) and **"new foxy" is MANGLE** — g622 copies the counter "mangle AI"
+  (object 189) into "new Foxy AI". Funtime Foxy is not in this build at
+  all ("funtime" occurs nowhere in the dump, and FNAF2's custom night has
+  no slider for him either). The port has always called that character
+  the Mangle; the new `docs/FNAF2_DUMP_REVIEW.md` now spells the mapping
+  out.
+- **The 8-bit hub is redrawn at the dump's own size and place** (frame 19):
+  the party tables 355×220, the stage 626×386, the trash 800×560, the
+  checker 1024×768, the blood 395×160, the dead 161×145 / 160×185 /
+  185×190, the gift 426×253, "he was here" 273×155, the player 200×200 —
+  all planted by their **top-left corner** (the dump's stored position is
+  the hot spot). The old build drew the same art 3-16 times too small and
+  on the hot spot.
+- **The minigame frames:** frame 24's room image is an **opaque backdrop
+  behind** the actors (it is frame 25's "Active 5" that dims them at 39 %),
+  and the car is drawn by its top-left corner.
+- The 8-bit step is the dump's **20 px per 200 ms** and "he was here"
+  swings ±10 px around its dump position.
+
 ## v2.168 — FNAF2: the box rules were missing (the office could not kill you)
 
 - **A real hole in the FNAF2 death rules.** The dump's box groups
