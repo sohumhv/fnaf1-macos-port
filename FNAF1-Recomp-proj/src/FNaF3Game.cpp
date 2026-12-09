@@ -103,6 +103,9 @@ void FNaF3Game::RequestScreen(i32 target, i32 pendingNight) {
         return;                          // the switch happens at the end
     }
     m_screen = (Screen)target;           // hard cut
+    // v2.170: the dump's title frame-start (g78) clears the global
+    // "extras game?" counter.
+    if (target == (i32)SCR_TITLE) m_extrasGame = false;
     if (pendingNight > 0) {
         m_night = pendingNight;
         InitNightState();
@@ -456,6 +459,9 @@ void FNaF3Game::Tick(f32 dt, const FNaF3Inputs& in) {
                     case 2: if (m_beat5) { m_night = 6; GoWhatDay(); } break;  // night 6
                     case 3:                                            // extras (slot 24)
                         m_ex.Clear();
+                        // v2.170: the dump's extras frame start (g46)
+                        // sets the global "extras game?" counter to 1.
+                        m_extrasGame = true;
                         RequestScreen(SCR_EXTRAS);
                         m_cardT = 0.0f;
                         Sfx("snd_Desolate_Underworld2", true, 1, 100);
@@ -625,6 +631,11 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
     if (in.lbPressed && m_frozen <= 0.0f && m_gotYou == 0 && !m_noCams) {
         if (m_viewing == 0) {
             m_viewing = 2;
+            // v2.170: g30 — the monitor feed carries a static loop on
+            // channel 3 (its volume in the dump follows the static's own
+            // intensity and is clamped to 100 in practice); g29 plays the
+            // "stop" sample when the monitor goes back down.
+            Sfx("snd_static_sound", true, 3, 100);
             // Phantom Foxy rolls on every monitor open (g722-725; night 2
             // has no roll in the dump)
             bool foxyRoll = false;
@@ -635,6 +646,10 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
             if (foxyRoll) { m_phFoxy = 1; m_foxyScareT = 0.0f; }
         } else if (!m_panelOpen) {
             m_viewing = 0;
+            // v2.170: g29 — the camera static stops when the monitor goes
+            // down (the "stop" sample on channel 3).
+            SfxStop("snd_static_sound");
+            Sfx("snd_stop", false, 3, 100);
             // leaving the monitor cancels the seal (g450)
             m_sealTarget = 0;
         }
@@ -642,6 +657,8 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
     // B also drops the monitor
     if (in.bPressed && m_viewing != 0 && !m_panelOpen) {
         m_viewing = 0;
+        SfxStop("snd_static_sound");
+        Sfx("snd_stop", false, 3, 100);
         m_sealTarget = 0;
     }
 
@@ -693,6 +710,17 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
             } else if (selCam != 0 && selCam != m_youIn) {
                 m_youIn = selCam;                // g: you in := C/D
                 Sfx("snd_feed", false, 10, 80);
+                // v2.170: g151 — on a camera switch (night > 1) the dump
+                // rolls the "walk sound" counter := Random(7)+1 and the
+                // groups g763-769 play walk1..walk7 on channel 20.  It is
+                // the famous footstep over the monitor feed.
+                if (m_night > 1) {
+                    static const char* const kWalk[7] = {
+                        "snd_walk1", "snd_walk2", "snd_walk3", "snd_walk4",
+                        "snd_walk5", "snd_walk6", "snd_walk7"
+                    };
+                    Sfx(kWalk[rand() % 7], false, 20, 100);
+                }
             }
         }
         if (in.xPressed && selCam != 0) {
@@ -1956,8 +1984,13 @@ void FNaF3Game::MgStep(f32 dt, const FNaF3Inputs& in) {
         m_mg.winT += dt * 60.0f;
         if (m_mg.winT >= 200.0f) {
             SfxStop(MgCfg(m_mg.game).music);
-            if (m_mg.fromExtras) {
-                ExitMinigameToExtras();
+            if (m_extrasGame) {
+                // v2.170: the dump's every arcade frame (g25/g26): with the
+                // global "extras game?" counter at 1 the win jumps to frame
+                // 24 "Marion" — an arcade game started from the extras leads
+                // INTO the Marion mini-game.  The old build went back to the
+                // extras menu.
+                StartMinigame(MG_MARION, false);
             } else {
                 m_mg.Clear();
                 GoWhatDay();                       // slot 2: back to the card

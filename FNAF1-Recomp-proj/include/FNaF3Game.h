@@ -389,6 +389,11 @@ private:
                              // screen change lands (-1 = none)
     i32    m_night;
     i32    m_timeOfNight;    // 0 = 12 AM .. 5, 6 = 6 AM win
+    // v2.170: the dump's GLOBAL counter "extras game?" (frame 25 g46 sets
+    // it to 1, the title's frame start g78 clears it).  It decides where
+    // a finished arcade game goes: 0 -> the night card, 1 -> the Marion
+    // mini-game (frame 24).
+    bool   m_extrasGame;
     f32    m_hourClock;      // seconds into the current hour
     i32    m_ai;             // per-night level (0, 2..5, 7)
     i32    m_timeLimit;      // phantom stare frames (100/90/80/70/60/50)

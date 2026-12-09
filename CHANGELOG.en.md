@@ -3,6 +3,41 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.170 — FNAF3: the dump is being unwound frame by frame
+
+- **The FNAF3 dump is now under the same review as FNAF2.** The index
+  lives in `docs/FNAF3_DUMP_REVIEW.md`: the 26 frames, the transition map,
+  the encoding of the actions and expressions, the office's sound channels
+  and the list of deviations. The frame/layer map itself was already in
+  `docs/FNAF3_LAYERS.md`.
+- **Two FNAF3 sounds that the dump plays and the port did not** are in:
+  - **the footstep over the camera feed** (g151 + g763-769): on every
+    camera switch after night 1 the dump rolls the "walk sound" counter
+    := `Random(7)+1` and plays **walk1..walk7** on channel 20 — the
+    famous step you hear while you are on the monitors;
+  - **the camera static** (g29/g30/g31/g32): the feed carries a
+    `static_sound` loop on channel 3 and the `stop` sample when the
+    monitor goes back down.
+- **The office sound map is now documented channel by channel** — the room
+  tone (ch1), the table fan (ch2), the camera static (ch3), the phantom
+  proximity (ch10, `danger2b`), the breathing that follows the office pan
+  (ch15), the night-end voice (ch18) and the footsteps (ch20). 19 of the
+  pack's 70 samples were never played by the port; the list is in the
+  review, with the groups each one belongs to.
+- **A secret from the dump is now in the port: an arcade game played from
+  the extras leads into the Marion mini-game.** The dump's global counter
+  "extras game?" is set to 1 when the extras frame starts (frame 25 g46)
+  and cleared at the title (g78); every arcade frame jumps to frame 24
+  "Marion" when the win counter (`Active.alterable[2] >= 200`) fires while
+  that counter is 1 (g25/g26 in BB, g26/g27 in Mangle and Toy Chica,
+  g24/g25 in GFreddy, g20/g21 in RWQFSFASXC). The port used to go back to
+  the extras menu.
+
+- **A documented deviation:** in the dump the FNAF3 room tone and the table
+  fan start at volume 0 and nothing raises them, while the port keeps an
+  audible fan — flagged in the review instead of silently changing the
+  feel of the office.
+
 ## v2.169 — FNAF2: the whole dump reviewed, the missing counters and the hub's real furniture
 
 - **The FNAF2 dump has been read end to end** (27 frames, 1301 groups, 804
