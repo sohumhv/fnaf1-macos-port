@@ -3,6 +3,29 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.173 — FNAF2: the missing art found by a per-frame sweep
+
+- **A mechanical sweep** of every frame's layout against the renderer
+  (which images the port never draws) found the remaining visible art:
+  - **the party's fireworks in FOXY'S PARTY** (frame 25): the nine
+    "create firework" markers (img 648, 32x32) at their world corners and
+    the 192x192 "pop" animation (objInfo 446: frames 797, 789, 798, 796,
+    786, 788, 795, 793 at speed 10 = 6 fps) that every marker spawns each
+    500 ms while the party phase runs (g50/g51) — the port had the pop
+    sound but none of the art;
+  - **the top bar of frame 25** (objInfo 437, img 783 568x88) at the
+    dump's corner (236,10);
+  - **the six confetti makers** (objInfo 231, img 501 32x32) along the top
+    of the "next day" screen;
+  - **the hub's way-out arrows** (objInfo 343-346: "move up"/"move down"
+    653 94x62, "move right"/"move left" 654 58x102) — the dump hides an
+    arrow when that direction is blocked (g49-g52), so they show the free
+    exits of the room.
+- Everything else the sweep listed turned out to be **off-screen
+  placeholders** (the office character sprites at y = 776-844 in the
+  768-px frame, the title's "tiny man", the customize's Backdrop 22, the
+  minigames' "Active 4/6" and the car's parked copies) — nothing to draw.
+
 ## v2.172 — FNAF2: the 8-bit hub had its rooms swapped (the sign never appeared)
 
 - **Every room check in the 8-bit hub had "horizontal" and "vertical"

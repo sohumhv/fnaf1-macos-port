@@ -890,6 +890,13 @@ void FNaF2Render::RenderNextDay(const FNaF2Game& game) {
     static const i32 kRoll[18] = { 297, 297, 297, 290, 300, 302, 304, 309, 309,
                                    309, 309, 309, 433, 336, 335, 427, 364, 432 };
     Draw(295, 506.0f, 321.0f, 179.0f, 84.0f, 0xFFFFFFFF);
+    // v2.173: the six "confetti maker" sprites (objInfo 231, img 501
+    // 32x32) along the top of the frame 5 screen, at the dump's corners
+    static const f32 kConf[6][2] = {
+        { 26,15 }, {214,11 }, {400,13 }, {622,9 }, {840,15 }, {948,11 }
+    };
+    for (i32 i = 0; i < 6; ++i)
+        DrawNat(501, kConf[i][0], kConf[i][1], 0xFFFFFFFF);
     int fi = (int)(game.GetCardTimer() * 6.0f);          // speed 10 -> 6 fps
     if (fi < 0) fi = 0;
     if (fi > 17) fi = 17;                                // hold the last cell
@@ -1184,6 +1191,14 @@ void FNaF2Render::RenderEightBit(const FNaF2Game& game) {
     if (dr.props & 8)  DrawNat(662,   0.0f,   0.0f, 0xFFFFFFFF);  // checker
     if (dr.props & 64) DrawNat(665, (f32)mg.heX - 130.0f, (f32)mg.heY - 66.0f, 0xFFFFFFFF);
     if (dr.props & 128) DrawNat(664, 492.0f, 280.0f, 0xFFFFFFFF);  // the gift
+    // v2.173: the dump's four WAY-OUT arrows (objInfo 343-346: "move up"
+    // 653 94x62, "move right" 654 58x102, "move left" 654, "move down"
+    // 653) at their top-left corners.  The dump hides an arrow when that
+    // way is blocked (g49-g52), so they show the free exits of the room.
+    if (!game.HubBlockedDir(0, -1)) DrawNat(653, 456.0f, 273.0f, 0xFFFFFFFF);
+    if (!game.HubBlockedDir(1,  0)) DrawNat(654, 552.0f, 310.0f, 0xFFFFFFFF);
+    if (!game.HubBlockedDir(-1, 0)) DrawNat(654, 390.0f, 316.0f, 0xFFFFFFFF);
+    if (!game.HubBlockedDir(0,  1)) DrawNat(653, 454.0f, 396.0f, 0xFFFFFFFF);
     // the room's barriers (641 up/down, 642 left/right) — the port never
     // drew them; the dump shows a different set per room
     if (dr.barriers & 1) Draw(641, 308.0f,  -8.0f, 408.0f, 88.0f, 0xFFFFFFFF);  // up
@@ -1405,6 +1420,36 @@ void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
         // the arrow (objInfo 442) that starts the party
         if (mg.phase == 1 && mg.cycles < 2)
             DrawNat(787, cam + 741.0f, 510.0f, 0xFFFFFFFF);
+        // v2.173: the top bar (objInfo 437, img 783 568x88) at the dump's
+        // top-left corner (236,10)
+        DrawNat(783, cam + 236.0f, 10.0f, 0xFFFFFFFF);
+        // v2.173: the PARTY FIREWORKS — the dump's nine "create firework"
+        // markers (img 648, 32x32) at their world corners, and the 192x192
+        // "pop" animation (objInfo 446: frames 797,789,798,796,786,788,
+        // 795,793 at speed 10 = 6 fps) that every marker spawns each 500 ms
+        // while the party phase runs (g50/g51).  The old build had the
+        // sound but none of the art.
+        {
+            static const f32 kFire[9][2] = {
+                {1194,264}, {1352,184}, {1478,266}, {1746,192}, {1118,192},
+                {1344,368}, {1662,350}, {1126,344}, {1822,378}
+            };
+            static const i32 kPop[8] = { 797, 789, 798, 796, 786, 788, 795, 793 };
+            const f32 popAge = (mg.phase == 2) ? (mg.phaseT - 0.5f * (f32)(int)(mg.phaseT / 0.5f)) : -1.0f;
+            for (i32 i = 0; i < 9; ++i) {
+                DrawNat(648, cam + kFire[i][0], kFire[i][1], 0xFFFFFFFF);
+                if (popAge < 0.0f) continue;
+                // three generations of pops overlap (each lives 8/6 s)
+                for (i32 gen = 0; gen < 3; ++gen) {
+                    const f32 age = popAge + 0.5f * (f32)gen;
+                    if (age >= (8.0f / 6.0f)) continue;
+                    i32 fi = (i32)(age * 6.0f);
+                    if (fi < 0) fi = 0;
+                    if (fi > 7) fi = 7;
+                    DrawNat(kPop[fi], cam + kFire[i][0] - 80.0f, kFire[i][1] - 80.0f, 0xFFFFFFFF);
+                }
+            }
+        }
         // the centre plate (objInfo 427)
         if (!mg.phaseB) DrawNat(779, cam + 447.0f, 331.0f, 0xFFFFFFFF);
         // the player — the "bear" object (objInfo 430), anim 16 [722,726];

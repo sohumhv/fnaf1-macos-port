@@ -381,6 +381,9 @@ public:
     i32    GetToxic()           const { return m_toxic; }
     i32    GetBlackoutTimer()   const { return m_blackoutTimer; }
     i32    GetSignalOut()       const { return m_signalOut; }
+    // v2.173: the hub's way-out arrows ask the probe collision whether
+    // their direction is free (the dump hides a blocked arrow).
+    bool   HubBlockedDir(i32 dx, i32 dy) const { return MgBlocked(dx, dy); }
     // v2.162: the dump's "viewing hall light" counter (g354): the light
     // is on AND the monitor is down (the office's hall light).  It is
     // that counter which freezes the hall entries and which gives the
@@ -470,6 +473,8 @@ private:
     void MgStep(const FNaF2Inputs& in, i32 stepPx);   // the shared grid-step
     void MgAttack(i32 animValue);                     // the scripted attack -> load
     void MgCrt(f32 dt);                              // v2.146: the CRT overlay timers
+    // v2.173: the same probe collision, for the renderer (the hub's way-
+    // out arrows are hidden when their direction is blocked)
     bool MgBlocked(i32 dx, i32 dy) const;            // v2.147: the probe collision
     bool HubBlocked(i32 dx, i32 dy) const;           // v2.147: the SAVETHEM probe
     bool HubObstacleAt(f32 x, f32 y) const;
