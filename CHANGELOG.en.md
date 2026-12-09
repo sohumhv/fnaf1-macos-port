@@ -3,6 +3,42 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.174 — the dump's operator codes decoded: three FNAF2 rules were misread
+
+- **Operator 4 in the dumps is "-" and operator 6 is "*"** (and the
+  suffix after `Random(n)` is **"-1"**, not "+/-1"). Proof from two
+  independent places:
+  - FNAF3's `AI := night_number - 1` (g503) gives the AI schedule
+    0,1,2,3,4 for nights 1-5 — exactly the original's;
+  - FNAF2's Freddy timer (g407) is `20 - Random(night)` = **16-20
+    seconds**, not the two seconds the port used on night 1.
+- **Three FNAF2 rules were therefore wrong and are fixed:**
+  - **the Freddy timer**: `20 - Random(night)` instead of
+    `20*Random(night)+2` (the old build gave Freddy a **two-second**
+    timer on night 1);
+  - **the "decide path" coin**: the dump's value is `Random(2)-1+1` = 0 or
+    1, so the branch "== 1" (the old Freddy -> the hall, the new Foxy ->
+    cam 6) fires half the time and the branch "== 2" (back to cam 7 / cam
+    01) is **dead** — on a zero the character now stays put instead of
+    going back;
+  - **the Puppet's roll** (g359) and **the golden Freddy's decoy** (g201)
+    use `Random(20)-1`, so both compare -1..18 against the AI.
+- **FNAF3's power thresholds were checked and left alone**: with the
+  corrected operators g345/g355 read `1000 - Random(AI*100)` and
+  `2000 - Random(AI*200)`; the Random is re-rolled every frame, so the
+  blackout lands as soon as the counter passes the lowest draw — which is
+  exactly the port's fixed threshold. The earlier "the threshold is
+  inverted" note in the FNAF3 review was wrong and is corrected there.
+- **FNAF3's night-1 meters were fixed** (g624): the dump runs that group
+  only on night 1 and, with the "-1" suffix, sets the audio/camera meters
+  to -2..-5 and the ventilation to -1..-4; on the later nights the meters
+  start at 0 and only the per-AI timers (g330-g334) pull them down. The
+  port applied the night-1 roll to every night.
+- The FNAF3 **art sweep** (every frame's layout against the renderer)
+  is now in the review: the minigame rooms' backdrop pieces, the extras
+  menu buttons, the office's WASD hint and the small-screen button are
+  the largest remaining visual gaps.
+
 ## v2.173 — FNAF2: the missing art found by a per-frame sweep
 
 - **A mechanical sweep** of every frame's layout against the renderer

@@ -460,7 +460,9 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
                 // rolled ONCE A SECOND and the Freddy branches on it: 1 ->
                 // hall stage 2, 2 -> back to cam 7.  The old build rolled a
                 // fresh coin on every movement step.
-                c.room = (m_decidePath == 1) ? R_HALL2 : R_CAM7;
+                // g241: "decide path" == 1 -> the hall; the "== 2" branch
+                // (back to cam 7) is DEAD in the dump (the counter is 0/1)
+                if (m_decidePath == 1) c.room = R_HALL2;
                 return true;
             }
             if (c.room == R_HALL2) {
@@ -587,7 +589,9 @@ bool FNaF2Game::AdvanceCharStep(i32 ch) {
             if (c.room == R_HALL1) { if (hallLit) return false; c.room = R_CAM2;  return true; }
             // v2.169: g261/g262 — the same "decide path" counter: 1 ->
             // cam 6, 2 -> cam 01 (the old build rolled a fresh coin per step)
-            if (c.room == R_CAM2)  { c.room = (m_decidePath == 1) ? R_CAM6 : R_CAM1; return true; }
+            // g261: "decide path" == 1 -> cam 6; the "== 2" branch (cam 01)
+            // is DEAD in the dump, so on a zero the Foxy stays at cam 2
+            if (c.room == R_CAM2)  { if (m_decidePath == 1) c.room = R_CAM6; return true; }
             if (c.room == R_CAM6) {
                 // g263: viewing > 0 + no flip animation; the dump does
                 // NOT check "office occupied" for him.
@@ -842,7 +846,12 @@ void FNaF2Game::TickAI(f32 dt) {
         CharState& f = m_chars[C_OLD_FREDDY];
         if (m_viewing != 0) {
             f.alt25 += dt;
-            if (f.alt25 >= (f32)(20 * (rand() % (m_night > 0 ? m_night : 1)) + 2)) {
+            // v2.174: the dump's g407 threshold is `20 - Random(night)`
+            // (operator 4 is "-" and the "-1" suffix turns the "2" into
+            // "1"), i.e. 16..20 seconds depending on the night.  The old
+            // build used 20*Random(night)+2 — a TWO-SECOND timer on the
+            // first night.
+            if (f.alt25 >= (f32)(20 - (rand() % (m_night > 0 ? m_night : 1)))) {
                 for (i32 i = 0; i < C_COUNT; ++i) {
                     CharState& c = m_chars[i];
                     if (c.room != R_OFFICE) continue;
@@ -1108,7 +1117,9 @@ void FNaF2Game::TickMusicBox(f32 dt, bool winding) {
         m_puppetRollT += dt;
         if (m_puppetRollT >= 1.0f) {
             m_puppetRollT -= 1.0f;
-            if ((rand() % 20) + 1 <= pup.ai) pup.alt18 += 1;
+            // v2.174: the dump's g359 rolls Random(20)-1 (the "-1"
+            // suffix) and compares it with the AI: the values are -1..18
+            if ((rand() % 20) - 1 <= pup.ai) pup.alt18 += 1;
         }
     }
     // danger faces (g507-514): gauge <= 400 and he left cam 11
@@ -1219,8 +1230,9 @@ void FNaF2Game::TickLights(f32 dt, bool lightHeld, bool lightPressed,
     m_goldenRollT += dt;
     if (m_goldenRollT >= 5.0f) {
         m_goldenRollT -= 5.0f;
+        // v2.174: the dump's g201 rolls Random(20)-1 (the "-1" suffix)
         if (!m_yellowBear && m_viewing != 0 && m_flipState == 0 &&
-            (rand() % 20) < m_chars[C_GOLDEN].ai)
+            ((rand() % 20) - 1 < m_chars[C_GOLDEN].ai))
             m_yellowBear = true;   // g201: the create
     }
     // v2.115: the paper pals wait in cam 4 and walk into the office when
@@ -1453,7 +1465,12 @@ void FNaF2Game::TickOffice(f32 dt, const FNaF2Inputs& in) {
         m_lastViewT = 0.0f;
     }
     m_decideT += dt;
-    if (m_decideT >= 1.0f) { m_decideT -= 1.0f; m_decidePath = 1 + (rand() % 2); }
+    // v2.174: the dump's g589 is `Random(2)-1` (the "-1" suffix) and then
+    // "+ 1" (operator 2) => the counter is 0 or 1.  The consumers are
+    // "decide path == 1" (g241/g261 — the hall / cam 6) and "== 2"
+    // (g242/g262 — back to cam 7 / cam 01); with the counter in 0..1 the
+    // SECOND branch can never fire, so on a zero the character stays put.
+    if (m_decideT >= 1.0f) { m_decideT -= 1.0f; m_decidePath = rand() % 2; }
     m_occT += dt;
     if (m_occT >= 0.49f) { m_occT -= 0.49f; m_officeOccupied = false; }
 

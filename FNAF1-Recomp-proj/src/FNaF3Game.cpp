@@ -203,9 +203,21 @@ void FNaF3Game::InitNightState() {
     m_aggrT = 0.0f;
     m_aggrRollT = 0.0f;
 
-    m_audioMeter  = -3 - (rand() % 4);
-    m_cameraMeter = -3 - (rand() % 4);
-    m_ventMeter   = -2 - (rand() % 4);
+    // v2.174: the dump's g624 runs ONLY on night 1 ("night number" == 1)
+    // and sets the audio/camera meters to -3 - Random(4) and the
+    // ventilation to -2 - Random(4); the Random carries the dump's "-1"
+    // suffix, so the values are one HIGHER than that: -2..-5 and
+    // -1..-4.  On the later nights the meters start at 0 and only the
+    // per-AI timers (g330-g334) pull them down.
+    if (m_night == 1) {
+        m_audioMeter  = -2 - (rand() % 4);
+        m_cameraMeter = -2 - (rand() % 4);
+        m_ventMeter   = -1 - (rand() % 4);
+    } else {
+        m_audioMeter = 0;
+        m_cameraMeter = 0;
+        m_ventMeter = 0;
+    }
     m_camUseAcc = 0.0f;
     m_ventErrT = 0.0f;
     m_ignoreAcc = 0.0f;
@@ -1093,7 +1105,17 @@ void FNaF3Game::TickPanel(f32 dt) {
         }
     }
 
-    // the vent-error blackout pipeline (g344-362): frames at 60 fps
+    // v2.174: the vent-error blackout pipeline (g343-g363), frames at
+    // 60 fps.  The dump's thresholds are:
+    //   g343  the ventilation is fixed   -> the counter (alterable[1]) := 0
+    //   g344  the ventilation is broken -> the counter += 1  (per frame)
+    //   g345  counter > 1000 - Random(AI*100) -> the hallucinations
+    //   g355  counter > 2000 - Random(AI*200) -> the blackout
+    // (operator 4 is "-", operator 6 is "*", and the "-1" suffix turns the
+    // "100"/"200" into "100"/"200" with the multiplier one).  The Random
+    // is re-rolled EVERY frame, so the blackout lands as soon as the
+    // counter passes the LOWEST draw — the port's fixed thresholds are
+    // exactly that lower bound, i.e. dump-correct.
     const f32 kBoThreshold = (f32)(2000 - m_ai * 200);
     if (m_ventMeter <= -10) {
         m_boAcc += dt * 60.0f;
@@ -1101,7 +1123,7 @@ void FNaF3Game::TickPanel(f32 dt) {
             m_blackoutAlpha += dt * 100.0f;
         else if (m_boAcc <= kBoThreshold && m_blackoutAlpha > 0.0f)
             m_blackoutAlpha -= dt * 100.0f;
-        // hallucinations (g345-353)
+        // hallucinations (g345): the same shape, half the base
         const bool hallu = m_boAcc > (f32)(1000 - m_ai * 100);
         if (hallu && !m_hallucinating) Sfx("snd_alarm", false, 4, 100);
         m_hallucinating = hallu;
