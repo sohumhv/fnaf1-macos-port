@@ -44,7 +44,9 @@ inline const HubRoomDress& HubDressOf(i32 v, i32 h) {
         // h=1            h=2             h=3              h=4                       h=5
         { {0,0,0},         {0,0,0},         {0,0,0},          {1|4|8, 4, 4},            {0,0,0} }, // v=1
         { {2|1|4,0,32},     {1,0,8},         {1|2,0,16|8},     {8,0,1|8},               {0,0,0} }, // v=2
-        { {1|2|4,0,1},      {0,0,8},         {8|2|1,4,1},      {4,1|8,8},               {2|1|8,4,128} }, // v=3
+        // v2.172: the dump's g24 (v3,h3) and g26 (v3,h5) show blood 4
+        // (the old build showed blood 3 there)
+        { {1|2|4,0,1},      {0,0,8},         {8|2|1,8,1},      {4,1|8,8},               {2|1|8,8,128} }, // v=3
         { {1|2|4,0,1},      {0,1,8|16},      {1|2|8,0,1},      {4|2|8,0,64},            {0,0,0} }, // v=4
         { {0,0,0},         {0,0,2},         {0,0,0},          {0,0,0},                  {0,0,0} }, // v=5
     };
@@ -115,6 +117,11 @@ struct FNaF2MgState {
 
     // ---- SAVETHEM hub (frame 19) ----
     i32 h, v;              // room grid (the dump's horizontal/vertical)
+    // v2.172: the dump's GLOBAL counter "pupp" (frame 19, handle 363): the
+    // spawn variant — 1 = you play the Puppet (the real one chases you
+    // from the room (v3,h2)), 2 = the ordinary spawn (the chaser waits in
+    // (v4,h2)).  Written by the dump's spawn groups g82-g84.
+    i32 pupp;
     i32 spawnPick;         // Random(4)+1
     bool newFrame;         // room changed -> re-dress
     f32 letterT;

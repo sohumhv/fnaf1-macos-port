@@ -2182,11 +2182,13 @@ void FNaF2Game::StartMinigame(i32 which) {
             // v2.79: the old "slot 9 = SAVETHEM discovered" unlock is gone —
             // the Xbox One set uses slot 9 for You Failed, which IS wired
             // (it fires at the DispatchAttack choke point, v2.91).
+            // v2.172: the dump's spawn groups g82-g84 also set the global
+            // counter "pupp" (1 for the Puppet spawn, 2 for the others).
             switch (m_mg.spawnPick) {
-                case 1: m_mg.h = 1; m_mg.v = 3; m_mg.px = 638; m_mg.py = 396; break;
-                case 2: m_mg.h = 3; m_mg.v = 4; m_mg.px = 388; m_mg.py = 396; break;
-                case 3: m_mg.h = 2; m_mg.v = 5; m_mg.px = 512; m_mg.py = 396; break;
-                default: m_mg.h = 0; m_mg.v = 0; m_mg.px = 503; m_mg.py = 365; break;
+                case 1: m_mg.h = 1; m_mg.v = 3; m_mg.px = 638; m_mg.py = 396; m_mg.pupp = 1; break;
+                case 2: m_mg.h = 3; m_mg.v = 4; m_mg.px = 388; m_mg.py = 396; m_mg.pupp = 2; break;
+                case 3: m_mg.h = 2; m_mg.v = 5; m_mg.px = 512; m_mg.py = 396; m_mg.pupp = 2; break;
+                default: m_mg.h = 0; m_mg.v = 0; m_mg.px = 503; m_mg.py = 365; m_mg.pupp = 0; break;
             }
             m_mg.newFrame = true;
             m_mg.facing = 2;
@@ -2561,21 +2563,31 @@ void FNaF2Game::HubDressRoom() {
         m_mg.gfY = 300.0f + (f32)(rand() % 150);
     }
     const i32 h = m_mg.h, v = m_mg.v;
-    // he-was-here in (4,2) (group 28)
-    if (h == 4 && v == 2) { m_mg.heX = 447.0f; m_mg.heY = 514.0f; m_mg.heDir = 1; m_mg.heT = 0.0f; }
+    // v2.172: the dump's group 66 — "he was here" is shown in the room
+    // vertical == 4 / horizontal == 4.  The old build put it in (h4,v2),
+    // where the dump shows BLOOD 1 (g28) — so the sign never appeared.
+    if (v == 4 && h == 4) { m_mg.heX = 447.0f; m_mg.heY = 514.0f; m_mg.heDir = 1; m_mg.heT = 0.0f; }
     // you cant (4,1),(1,4),(4,4); facing-left variants (3,5),(2,3)
-    if ((h == 4 && v == 1) || (h == 1 && v == 4) || (h == 4 && v == 4)) {
+    // v2.172: the dump's groups g85-g89 — "you cant" in (v4,h1), (v1,h4),
+    // (v4,h4) and the mirrored pair (v3,h5) / (v2,h3).  The old build had
+    // the rooms swapped the same way.
+    if ((v == 4 && h == 1) || (v == 1 && h == 4) || (v == 4 && h == 4)) {
         m_mg.youCantOn = true; m_mg.youCantX = 194.0f; m_mg.youCantY = 599.0f;
-    } else if ((h == 3 && v == 5) || (h == 2 && v == 3)) {
+    } else if ((v == 3 && h == 5) || (v == 2 && h == 3)) {
         m_mg.youCantOn = true; m_mg.youCantX = 620.0f; m_mg.youCantY = 460.0f;
     }
-    // the Puppet chasers: right (2,2),(2,3),(3,4); down (2,4); up ((3,2) if
-    // pupp>=1 / (4,2) if pupp>=2 — collapsed to the room roll)
-    if ((h == 2 && v == 2) || (h == 2 && v == 3) || (h == 3 && v == 4)) {
+    // v2.172: the Puppet chasers — the dump's rooms are (vertical,
+    // horizontal): "phantom right" g96 (v2,h2), g97 (v2,h3), g98 (v3,h4);
+    // "phantom down" g99 (v2,h4); "phantomup" g101 (v3,h2) with pupp >= 1
+    // and g102 (v4,h2) with pupp >= 2.  The old build had EVERY room
+    // swapped (h and v exchanged) and ignored the "pupp" counter, so the
+    // chaser appeared in the wrong rooms.
+    if ((v == 2 && h == 2) || (v == 2 && h == 3) || (v == 3 && h == 4)) {
         m_mg.chaserOn = true; m_mg.chDir = 1; m_mg.chX = 231.0f; m_mg.chY = 377.0f;
-    } else if (h == 2 && v == 4) {
+    } else if (v == 2 && h == 4) {
         m_mg.chaserOn = true; m_mg.chDir = 2; m_mg.chX = 512.0f; m_mg.chY = 200.0f;
-    } else if ((h == 3 && v == 2) || (h == 4 && v == 2)) {
+    } else if ((v == 3 && h == 2 && m_mg.pupp >= 1) ||
+               (v == 4 && h == 2 && m_mg.pupp >= 2)) {
         m_mg.chaserOn = true; m_mg.chDir = 0; m_mg.chX = 512.0f; m_mg.chY = 600.0f;
     }
     if (m_mg.chaserOn) { m_mg.chSteps = 0; m_mg.chaserT = 0.0f; }

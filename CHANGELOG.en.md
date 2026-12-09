@@ -3,6 +3,26 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.172 — FNAF2: the 8-bit hub had its rooms swapped (the sign never appeared)
+
+- **Every room check in the 8-bit hub had "horizontal" and "vertical"
+  exchanged**, so the dressing was applied to the wrong cells of the
+  5x5 grid. Fixed against the dump's own groups:
+  - **the "he was here" sign** is shown in the room vertical 4 /
+    horizontal 4 (g66) — the port put it in (h4,v2), where the dump shows
+    **blood 1** (g28), so the sign never appeared at all;
+  - **the Puppet chasers**: "phantom right" in (v2,h2) / (v2,h3) /
+    (v3,h4) (g96-g98), "phantom down" in (v2,h4) (g99) and "phantomup" in
+    (v3,h2) with `pupp >= 1` / (v4,h2) with `pupp >= 2` (g101/g102) — the
+    port had all of them swapped and ignored the counter;
+  - **"you cant"**: (v4,h1), (v1,h4), (v4,h4) and the mirrored pair
+    (v3,h5) / (v2,h3) (g85-g89) — also swapped;
+  - **the blood**: the dump's g24 (v3,h3) and g26 (v3,h5) show **blood
+    4**, the port showed blood 3.
+- The dump's **global counter "pupp"** (handle 363) is now modelled: the
+  spawn groups g82-g84 set it to 1 (you play the Puppet, in the room
+  h1/v3) or 2 (the ordinary spawns), and it gates the "phantomup" room.
+
 ## v2.171 — FNAF3: the buttons follow the screens' sides
 
 - **The FNAF3 controls were remapped by screen side** (the user's call):
