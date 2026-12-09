@@ -29,8 +29,11 @@ struct FNaF3Inputs {         // translated from GameInput by the module
     bool bPressed;           // back / close (edge)
     bool xPressed;           // action: lure / seal (edge)
     bool yPressed;           // maintenance panel (edge)
-    bool lbPressed;          // monitor flip (edge)
-    bool rbPressed;          // room map <-> vent map (edge)
+    // v2.171: the buttons follow the SCREENS' sides: the maintenance
+    // panel is drawn on the LEFT of the office (LB), the camera monitor
+    // and its map on the RIGHT (RB); Y toggles the map's room/vent page.
+    bool lbPressed;          // the maintenance panel (edge)
+    bool rbPressed;          // the camera monitor flip (edge)
     bool upPressed;
     bool downPressed;
     bool leftPressed;

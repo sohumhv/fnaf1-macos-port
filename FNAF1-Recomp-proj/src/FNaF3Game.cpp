@@ -626,9 +626,13 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
     if (m_pan < 0.0f)   m_pan = 0.0f;
     if (m_pan > 976.0f) m_pan = 976.0f;
 
-    // ---- monitor flip (LB); frozen locks it (g594); the no-cams cheat
+    // ---- monitor flip (RB); frozen locks it (g594); the no-cams cheat
     // (the extras "nocams" key) keeps the monitor down ----
-    if (in.lbPressed && m_frozen <= 0.0f && m_gotYou == 0 && !m_noCams) {
+    // v2.171: the controls follow the SCREENS' sides: the maintenance
+    // panel is the LEFT screen (LB), the camera monitor is the RIGHT one
+    // (RB) — the port draws the panel at x=160 and the map/feed at x=586.
+    // The map's room/vent page toggle moved to Y (it was RB).
+    if (in.rbPressed && m_frozen <= 0.0f && m_gotYou == 0 && !m_noCams) {
         if (m_viewing == 0) {
             m_viewing = 2;
             // v2.170: g30 — the monitor feed carries a static loop on
@@ -662,14 +666,15 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
         m_sealTarget = 0;
     }
 
-    // ---- map toggle (RB, monitor only) ----
-    if (m_viewing != 0 && in.rbPressed && !m_panelOpen) {
+    // ---- map toggle (Y, monitor only) ----
+    if (m_viewing != 0 && in.yPressed && !m_panelOpen) {
         m_mapVent = !m_mapVent;
         if (!m_mapVent) m_sealTarget = 0;   // g449: toggling off cancels
     }
 
-    // ---- maintenance panel (Y on the monitor) ----
-    if (m_viewing != 0 && in.yPressed) {
+    // ---- maintenance panel (LB — the LEFT screen; the port draws the
+    // panel at x=160 and the camera monitor/map at x=586) ----
+    if (m_viewing != 0 && in.lbPressed) {
         m_panelOpen = !m_panelOpen;
         if (m_panelOpen) { m_panelCursor = 1; m_rebooting = 0; }
         else             { m_rebooting = 0; SfxStop("snd_wait"); }

@@ -3,6 +3,28 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.171 — FNAF3: the buttons follow the screens' sides
+
+- **The FNAF3 controls were remapped by screen side** (the user's call):
+  **LB = the maintenance panel (the LEFT screen), RB = the camera
+  monitor (the RIGHT screen)** — the port draws the panel at x=160 and
+  the feed/map at x=586, and the dump agrees that the office has TWO
+  displays: `monitor` / `camera screen` (objInfo 67 / 105) and the second
+  `screen2` (objInfo 75, img 734) with its own `screen2 flip up` /
+  `screen 2 flip down` animations and the `screen two flipper` button
+  (alterable[0]: 0 closed, 1/2 opening, 3 open, 4 closing).
+- The map's **room/vent page toggle moved to Y** (it was RB), so no button
+  does two things. **LT/RT stay free** in FNAF3.
+- **FNAF2 is unchanged and needs no change here**: LB = the flashlight,
+  RB = the mask, LT/RT = the vent lights. The dump's own images settle
+  the "which cameras pan" question: **CAM 1-6 are 1024x768 (fixed in X),
+  CAM 7-12 are 1600x768 (wide)**, and the office's pan range is 576 px —
+  exactly 1600 − 1024 — so a wide feed rides the office panorama (the
+  monitor is part of it) while the narrow ones do not move. The port
+  already draws only the >1024 px feeds through `DrawWorld`.
+- The office panorama stays **on the analog stick** in every game (the
+  user's call); the FNAF3 office scroll is not made automatic.
+
 ## v2.170 — FNAF3: the dump is being unwound frame by frame
 
 - **The FNAF3 dump is now under the same review as FNAF2.** The index
