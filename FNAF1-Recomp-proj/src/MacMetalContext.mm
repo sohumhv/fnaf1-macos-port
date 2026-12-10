@@ -30,6 +30,9 @@ MacMetalContext* MacMetalCreateContext(SDL_Window* window)
     context->layer.device = context->device;
     context->layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
     context->layer.framebufferOnly = NO;
+    // Present on vsync only (these are the defaults, stated on purpose).
+    context->layer.displaySyncEnabled = YES;
+    context->layer.maximumDrawableCount = 3;
     int width = 0;
     int height = 0;
     SDL_GetWindowSizeInPixels(window, &width, &height);
@@ -176,6 +179,9 @@ void* MacMetalCreateTextureFromPng(MacMetalContext* context,
         return 0;
     }
 
+    // the image is composited over the buffer, so it has to start empty:
+    // leftover heap bytes showed through as bars around the text
+    memset(pixels, 0, pixelBytes);
     CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
     CGContextRef bitmap = colorSpace
         ? CGBitmapContextCreate(pixels, width, height, 8, rowBytes, colorSpace,
@@ -189,8 +195,7 @@ void* MacMetalCreateTextureFromPng(MacMetalContext* context,
         return 0;
     }
 
-    CGContextTranslateCTM(bitmap, 0, height);
-    CGContextScaleCTM(bitmap, 1, -1);
+    // no flip: a bitmap context already stores the image's top row first
     CGContextDrawImage(bitmap, CGRectMake(0, 0, width, height), image);
     CGContextRelease(bitmap);
     CGImageRelease(image);
@@ -219,4 +224,60 @@ void MacMetalReleaseTexture(void* texture)
         id<MTLTexture> released = (__bridge_transfer id<MTLTexture>)texture;
         (void)released;
     }
+}
+
+static char g_capturePath[1024];
+static id<MTLBuffer> g_captureBuffer;
+static size_t g_captureWidth, g_captureHeight;
+
+void MacMetalRequestCapture(const char* path)
+{
+    strlcpy(g_capturePath, path, sizeof(g_capturePath));
+}
+
+bool MacMetalEncodeCapture(MacMetalContext* context)
+{
+    if (!g_capturePath[0]) return false;
+    id<MTLTexture> frame = context->drawable.texture;
+    g_captureWidth = frame.width;
+    g_captureHeight = frame.height;
+    g_captureBuffer = [context->device
+        newBufferWithLength:g_captureWidth * g_captureHeight * 4
+                    options:MTLResourceStorageModeShared];
+    if (!g_captureBuffer) return false;
+    id<MTLBlitCommandEncoder> blit = [context->commandBuffer blitCommandEncoder];
+    [blit copyFromTexture:frame sourceSlice:0 sourceLevel:0
+             sourceOrigin:MTLOriginMake(0, 0, 0)
+               sourceSize:MTLSizeMake(g_captureWidth, g_captureHeight, 1)
+                 toBuffer:g_captureBuffer destinationOffset:0
+   destinationBytesPerRow:g_captureWidth * 4
+ destinationBytesPerImage:g_captureWidth * g_captureHeight * 4];
+    [blit endEncoding];
+    return true;
+}
+
+void MacMetalFinishCapture(MacMetalContext* context)
+{
+    [context->commandBuffer waitUntilCompleted];
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef bitmap = CGBitmapContextCreate(
+        [g_captureBuffer contents], g_captureWidth, g_captureHeight, 8,
+        g_captureWidth * 4, space,
+        (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaNoneSkipFirst));
+    CGImageRef image = bitmap ? CGBitmapContextCreateImage(bitmap) : 0;
+    CFURLRef url = CFURLCreateFromFileSystemRepresentation(
+        0, (const UInt8*)g_capturePath, (CFIndex)strlen(g_capturePath), false);
+    CGImageDestinationRef out =
+        url ? CGImageDestinationCreateWithURL(url, CFSTR("public.png"), 1, 0) : 0;
+    if (out && image) {
+        CGImageDestinationAddImage(out, image, 0);
+        CGImageDestinationFinalize(out);
+    }
+    if (out) CFRelease(out);
+    if (url) CFRelease(url);
+    if (image) CGImageRelease(image);
+    if (bitmap) CGContextRelease(bitmap);
+    CGColorSpaceRelease(space);
+    g_captureBuffer = nil;
+    g_capturePath[0] = '\0';
 }

@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 #include <cstring>
 #include <cstdio>
+#include <cstdlib>
 
 namespace fnaf {
 
@@ -257,6 +258,11 @@ bool AudioSystem::PlayInternal(PakLoader* pak, const char* sndName, bool loop,
         FreeDecodedAudio(decoded);
         return false;
     }
+
+    static const bool trace = std::getenv("FNAF_PLAYTEST") != 0;
+    if (trace)
+        std::printf("[pt] audio play %s ch=%d loop=%d gain=%.2f bytes=%u\n",
+                    sound->name, channel, loop ? 1 : 0, volume, audioSize);
 
     VoiceSlot& slot = m_slots[slotIndex];
     slot.voice = stream;

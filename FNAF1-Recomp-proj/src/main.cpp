@@ -27,11 +27,13 @@
 #include "AudioSystem.h"
 #include "AppRegistry.h"  // v2.28: AppModule contract + module table
 #include "AppModules.h"   // v2.28: full AppModule type (banner prints Name/PakName)
+#include <ctime>
 #include "DevIni.h"       // v2.111: the dev.ini flag parser
 
 #if defined(FNAF_MACOS)
 #include <SDL3/SDL.h>
 #include "MacMetalContext.h"
+#include "MacPlaytest.h"
 typedef unsigned int DWORD;
 typedef unsigned short WORD;
 typedef unsigned char BYTE;
@@ -39,7 +41,11 @@ typedef const wchar_t* LPCWSTR;
 #define D3DCOLOR_XRGB(r, g, b) (0xFF000000u | ((u32)(r) << 16) | ((u32)(g) << 8) | (u32)(b))
 #define XMB_ERRORICON 1
 #define XMB_WARNINGICON 2
-static void Sleep(unsigned int ms) { SDL_Delay(ms); }
+// The frame loop's Sleep(16) calls: pace to 60 Hz from a deadline instead of
+// adding 16 ms on top of the frame's own work (that ran the clock ~7% slow).
+static void Sleep(unsigned int ms) {
+    if (ms == 16) MacPaceFrame(); else SDL_Delay(ms);
+}
 #else
 #include <xtl.h>
 #include <xinputdefs.h>   // XINPUT_KEYSTROKE / XINPUT_FLAG_KEYBOARD
@@ -88,7 +94,13 @@ static bool         g_devIniLoaded = false;
 // current directory must not silently configure the game. A missing file
 // is not an error — every flag simply keeps its default.
 static void ReadDevIni() {
+#if defined(FNAF_MACOS)
+    static char kPath[1024];
+    const char* base = SDL_GetBasePath();
+    Snprintf(kPath, sizeof(kPath), "%sdev.ini", base ? base : "./");
+#else
     static const char* const kPath = "game:\\dev.ini";
+#endif
     FILE* f = fopen(kPath, "rb");
     if (!f) return;
     const char* used = kPath;
@@ -105,7 +117,6 @@ static f32               g_goldenScareT = -1.0f;// v2.17: scare flash timer (-1 
 static int               g_scareFlashImg = -1;   // v2.17: image handle for the scare flash
 static f32               g_itsmeT = -1.0f;       // v2.17: IT'S ME hallucination timer (-1 = off)
 static f32               g_itsmeRollTimer = 0.0f; // v2.53: 1 s accumulator for the IT'S ME roll (dump g419)
-static f32               g_creepyT = -1.0f;      // v2.36: post-game-over "creepy start" (f14) timer (-1 = off)
 static int               s_clickCooldown = 0;    // v2.53: 10-tick door/light anti-mash (dump g95)
 static int               s_camHighlight = -1;    // v2.62: pre-selected cam (CameraId) while the monitor is up (-1 = none)
 
@@ -191,12 +202,19 @@ static void ShowFatalError(const char* titleA, const char* textA) {
 
 static bool InitD3D() {
 #if defined(FNAF_MACOS)
+    // A playtest stays hidden and in the background, so it never takes the
+    // screen or keyboard from the person at the Mac (FNAF_VISIBLE=1 shows it).
+    const bool hidden = MacPlaytestFlag("FNAF_PLAYTEST") &&
+                        !MacPlaytestFlag("FNAF_VISIBLE");
+    if (hidden) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
         ShowFatalError("SDL init failed", SDL_GetError());
         return false;
     }
     g_window = SDL_CreateWindow("Five Nights at Freddy's 1",
-                                SCREEN_W, SCREEN_H, SDL_WINDOW_METAL);
+                                SCREEN_W, SCREEN_H,
+                                SDL_WINDOW_METAL |
+                                    (hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!g_window) {
         ShowFatalError("Window creation failed", SDL_GetError());
         return false;
@@ -398,6 +416,7 @@ static void WideToUtf8(const wchar_t* text, char* output, size_t outputSize) {
 }
 
 static void PumpPlatformEvents() {
+    MacFramePool();
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT ||
@@ -858,7 +877,7 @@ static f32   s_goldItsmeT = 0.0f;   // v2.35: IT'S ME burst clock during his vis
 // frame change and a death retry within one app run (cleared on restart).
 static i32  g_custLevels[4] = { 0, 0, 0, 0 };
 static i32  g_custSel = 0;
-static bool g_creepyToMenu = false;   // the 1987 easter egg returns to the title
+static bool g_devGod   = false;   // god mode
 
 // v2.35: DEV — spawn the REAL Golden Freddy pipeline in the office
 // (bypasses the 1/100 poster roll): giggle + office appearance (img 573) +
@@ -924,7 +943,7 @@ static void TickGoldenFreddy(Game& game, GameRender& render) {
                 s_goldInOffice = false; s_goldState = 0; s_goldTimer = 0.0f;
                 s_goldItsmeT = 0.0f;
                 g_itsmeT = -1.0f;
-                game.DebugTriggerGoldenFreddy();
+                if (!g_devGod) game.DebugTriggerGoldenFreddy();   // god mode: no kill
             }
         }
     }
@@ -936,7 +955,7 @@ static void RefreshMenuFromProgress(MenuSystem& menu) {
     Progress::Load(g_prog);
     i32 un = g_prog.nextNight;           if (un < 1) un = 1;       if (un > 7) un = 7;
     i32 lastDone = g_prog.nextNight - 1; if (lastDone < 0) lastDone = 0; if (lastDone > 7) lastDone = 7;
-    menu.Init(un, lastDone);
+    menu.Init(un, lastDone, g_prog.beat5, g_prog.beat6);
     menu.SetHasSave(lastDone > 0);
 }
 
@@ -1029,6 +1048,7 @@ void OnJumpscare(AnimatronicId anim){
     // plays XSCREAM2 on f15 "creepy end" (unreachable demo ending) and its
     // f14 "creepy start" is silent. The robots share XSCREAM (ch1).
     s_screamPending = false;
+    if (anim == ANIM_COUNT) g_audio.StopAll();   // "creepy end" group 2
     if (anim == ANIM_FREDDY) {                      // group 409: anim-65 frame 7 (0.233 s)
         s_screamPending = true; s_screamDelay = 7.0f / 30.0f;
     } else if (anim == ANIM_BONNIE || anim == ANIM_CHICA) {   // groups 228/229/231: alt2 10->1 = 9 ticks (0.150 s)
@@ -1110,6 +1130,8 @@ void OnNightComplete(i32 night){
     g_ach.OnNightComplete(night, perfect);
 }
 void OnGameOver(){
+    // "creepy end" has no game over: the scream plays until the app closes
+    if (g_gameRef && g_gameRef->GetJumpscareAnimatronic() == ANIM_COUNT) return;
     printf("--- GAME OVER ---\n");
     // v2.97: scare is over — ring back to the dash default before the
     // game-over static / menu return
@@ -1274,7 +1296,6 @@ static i32  g_devSel   = 0;
 static i32  g_devNight = 1;
 static i32  g_devAnim  = 0;       // 0 Freddy / 1 Bonnie / 2 Chica / 3 Foxy / 4 Golden Freddy
 static i32  g_devSound = 0;       // sound-test index
-static bool g_devGod   = false;   // god mode
 static bool g_devAnalogDoor = false;   // v2.21: analog-door test feature (DEV toggle)
 static bool g_devHoldLights = false;   // v2.21: lights as hold-button (DEV toggle)
 // v2.163: the camera-switch white flash's brightness, 0..100 (percent).
@@ -1576,11 +1597,21 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.183 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.185 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
     ApplyDevIni();
+
+    // seed once, before the Game exists (FNAF_SEED repeats a run)
+    unsigned int seed = static_cast<unsigned int>(time(NULL));
+#if defined(FNAF_MACOS)
+    seed ^= static_cast<unsigned int>(SDL_GetPerformanceCounter());
+    if (MacPlaytestString("FNAF_SEED"))
+        seed = static_cast<unsigned int>(atoi(MacPlaytestString("FNAF_SEED")));
+#endif
+    srand(seed);
+    printf("random seed %u\n", seed);
 
     Game game;
     g_gameRef = &game;
@@ -1591,11 +1622,17 @@ int main(int argc, char* argv[]){
     cb.onLightChange=OnLightChange; cb.onAnimatronicMove=OnAnimatronicMove;
     cb.onFoxyStageChange=OnFoxyStageChange; cb.onFoxyDoorBang=OnFoxyDoorBang;
     game.SetCallbacks(cb);
+#if defined(FNAF_MACOS)
+    if (MacPlaytestFlag("FNAF_PLAYTEST") && MacPlaytestString("FNAF_GOD"))
+        g_devGod = MacPlaytestFlag("FNAF_GOD");
+#endif
+    // dev.ini god=1 used to set only the menu's flag, never the game's
+    if (g_devGod) game.SetDebugGodMode(true);
     i32 cmdNight=0; if(argc>1){ cmdNight=atoi(argv[1]); if(cmdNight<1)cmdNight=1; if(cmdNight>7)cmdNight=7; }
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.183 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.185 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
@@ -1717,6 +1754,10 @@ int main(int argc, char* argv[]){
     printf("BOOT: audio init\n");
     g_audio.Init();
     printf("BOOT: audio ok\n");
+#if defined(FNAF_MACOS)
+    MacPreventAppNap();
+    MacPlaytestInit(g_audio.DeviceId());
+#endif
     g_render.Init(&g_batch,&g_text,&g_pak);
     // v2.163: the camera-switch flash's brightness (dev.ini / the DEV menu)
     g_render.SetCamFlashPercent(g_camFlashPercent);
@@ -1770,6 +1811,13 @@ int main(int argc, char* argv[]){
     g_fade.Init();
     g_fade.StartIn(1.010f);
     if(cmdNight!=0){ game.Init(cmdNight); g_ach.BeginNight(cmdNight); state=GAME_STATE_NIGHT_START; g_fade.Clear(); }
+#if defined(FNAF_MACOS)
+    // playtest: Night 7 with FNAF_CUSTOM goes through the real Customize screen
+    {
+        i32 want[4];
+        if (cmdNight == 7 && MacPlaytestCustomLevels(want)) state = GAME_STATE_CUSTOMIZE;
+    }
+#endif
 
     i32 tickCount=0;
     static int menuFrameCounter = 0;
@@ -1794,6 +1842,25 @@ int main(int argc, char* argv[]){
         if (!g_appRunning) break;
 #endif
         GameInput gi; UpdateInput(gi);
+#if defined(FNAF_MACOS)
+        MacPlaytestInput(gi, state, game, g_custLevels, g_custSel);
+        if (!MacPlaytestObserve(state, game)) break;
+        // playtest: FNAF_SCARE forces one scare 3 s into the night
+        if (MacPlaytestActive() && state == GAME_STATE_PLAYING &&
+            game.GetTimer().GetTickCounter() == 180) {
+            const char* scare = MacPlaytestString("FNAF_SCARE");
+            const char* names[4] = { "freddy", "bonnie", "chica", "foxy" };
+            for (int a = 0; scare && a < 4; ++a) {
+                if (strcmp(scare, names[a]) == 0) {
+                    game.DebugTriggerJumpscare((AnimatronicId)a);
+                    StartTransition(state, GAME_STATE_JUMPSCARE);
+                }
+            }
+            if (scare && strcmp(scare, "powerout") == 0) game.DebugTriggerPowerOut();
+            if (scare && strcmp(scare, "sixam") == 0) game.DebugForceNightComplete();
+            if (scare && strcmp(scare, "golden") == 0) DebugSpawnGoldenFreddy();
+        }
+#endif
         bool devToggled = false;   // v2.17: Start+B fired this frame (swallow it)
         // v2.92: boot timeline — the first module frame and the first lazy
         // texture load are the new suspects in the streaming hang.
@@ -2243,7 +2310,7 @@ int main(int argc, char* argv[]){
             } else {
                 if(gi.yToggle && !g_ach.ShowSystemUI()) g_achScreen = true;
                 MenuInput mi; mi.up=gi.cameraUp; mi.down=gi.cameraDown; mi.left=gi.cameraLeft; mi.right=gi.cameraRight;
-                mi.confirm=gi.cameraToggle; mi.back=gi.back;
+                mi.confirm=gi.cameraToggle || gi.pause; mi.back=gi.back;   // Return confirms too
                 if(gi.lookDir < -0.5f) mi.left=true;
                 if(gi.lookDir > 0.5f) mi.right=true;
                 act=menu.Update(mi);
@@ -2326,8 +2393,7 @@ int main(int argc, char* argv[]){
                                     g_custLevels[2]==8 && g_custLevels[3]==7);
                 g_audio.Stop(Snd::STATIC2); g_audio.Stop(Snd::DARKNESS_MUSIC);
                 if(e1987){
-                    // group 3: START with 1987 -> frame 14 "creepy start"
-                    g_creepyToMenu = true;
+                    // group 3: START with 1987 -> "creepy end" (scream, close)
                     game.DebugTriggerGoldenFreddy();
                     state = GAME_STATE_JUMPSCARE; scareElapsed = 0.0f;
                 } else {
@@ -2496,9 +2562,10 @@ int main(int argc, char* argv[]){
             // v2.22: Freddy nose honk easter egg (group 349, click "Active 26").
             // The official console maps it to Y; gated to the office (monitor down)
             // since the poster/nose is an office object.
-            if(gi.yToggle && !game.GetCameras().IsMonitorUp())
+            if(gi.yToggle && !game.GetCameras().IsMonitorUp()){
                 g_audio.Play(&g_pak, Snd::PARTY_FAVOR, false, 0.9f);
                 RumbleKick(0, 12000, 0.05f);   // v2.37: nose honk — micro right-motor click
+            }
             if(gi.pause){
                 if(s_phonePlaying){ for(int v=0;v<5;++v) g_audio.Stop(Snd::VOICEOVER[v]); s_phonePlaying=false; }
                 // stop the office ambience when leaving to the menu, else it keeps
@@ -2518,7 +2585,11 @@ int main(int argc, char* argv[]){
 
         // ---------------- LOGIC TICK (60 Hz) ----------------
         if(g_fade.phase != 1){
+#if defined(FNAF_MACOS)
+            accumulator += MacPlaytestTimescale(game) / 60.0f;
+#else
             accumulator += 1.0f/60.0f;
+#endif
             while(accumulator >= tickDelta){
                 GameState ns = game.Tick();
                 accumulator -= tickDelta;
@@ -2527,24 +2598,22 @@ int main(int argc, char* argv[]){
                 // (scareElapsed, 60 Hz) ALSO passed the duration — the logic
                 // timer alone could cut the scare short on frame drift
                 // (the Foxy scare looked like "1 in 3"). v2.46: the 1987
-                // creepy scare holds the same way (it routes to the title,
-                // not to the force-close).
                 if (ns == GAME_STATE_GAME_OVER && state == GAME_STATE_JUMPSCARE &&
-                    (game.GetJumpscareAnimatronic() != ANIM_COUNT || g_creepyToMenu) &&
                     scareElapsed < (f32)game.GetJumpscareDurationSec())
                     break;
+                // Golden Freddy never reaches game over: the render path below
+                // closes the app (the logic tick used to win that race)
+                if (ns == GAME_STATE_GAME_OVER && state == GAME_STATE_JUMPSCARE &&
+                    game.GetJumpscareAnimatronic() == ANIM_COUNT)
+                    break;
                 if(ns != GAME_STATE_PLAYING){
-                    if(ns != state) {
+                    // 6 AM leaves its screen only through the routing below,
+                    // which saves progress; the game's own 5 s timer used to
+                    // jump to the title first and lose the night 5-7 stars.
+                    if(ns != state && state != GAME_STATE_NIGHT_COMPLETE) {
                         if (state == GAME_STATE_JUMPSCARE)
                             g_debugConsole.Print("SCARE end: rend=%.2f/%.2fs",
                                 scareElapsed, (f32)game.GetJumpscareDurationSec());
-                        // v2.46: the 1987 creepy scare returns to the title
-                        // (customize START -> frame 14 -> scare -> title).
-                        if (ns == GAME_STATE_GAME_OVER && g_creepyToMenu) {
-                            g_creepyToMenu = false;
-                            scareElapsed = 0.0f;
-                            StartTransition(state, GAME_STATE_MENU); menu.Reset();
-                        } else {
                             // v2.62 dump frame 4 "died" group 1: StopAll, then
                             // the STATIC loop rides the died screen (ch1, vol
                             // 100). The blip flash is render-only (see below).
@@ -2554,7 +2623,6 @@ int main(int argc, char* argv[]){
                                 g_audio.PlayOnChannel(&g_pak, Snd::STATIC_LOOP, true, 1);
                             }
                             StartTransition(state, ns);   // fade-in next-day/game-over
-                        }
                     }
                     break;
                 }
@@ -2572,25 +2640,15 @@ int main(int argc, char* argv[]){
                     g_audio.Play(&g_pak, Snd::XSCREAM, false, 1.0f);
                 }
                 g_render.RenderJumpscare(game.GetJumpscareAnimatronic(), scareElapsed);
-                // v2.26: Golden Freddy — per the original, instead of the normal
-                // Game Over screen the game ABRUPTLY closes (only avoidable
-                // by raising the Monitor in time). v2.35 decision: keep
-                // exit(0) on purpose — it is SAFE (a plain process end; on
-                // RGH dashboards the system may present it as a "crash" and
-                // reboot to the dashboard, but the console is never harmed
-                // and always recovers; README documents this as a feature).
+                // "creepy end" (Golden Freddy, 1987, the 1/10000 game-over
+                // roll): scream for 1 s, then the application closes
                 if (game.GetJumpscareAnimatronic()==ANIM_COUNT &&
                     scareElapsed >= (f32)game.GetJumpscareDurationSec()) {
-                    // v2.46: the 1987 easter egg path returns to the title
-                    // (customize START -> frame 14 creepy -> scare -> title);
-                    // Golden Freddy's own kill keeps the force-close.
-                    if (g_creepyToMenu) {
-                        g_creepyToMenu = false;
-                        scareElapsed = 0.0f;
-                        StartTransition(state, GAME_STATE_MENU); menu.Reset();
-                    } else {
-                        exit(0);
-                    }
+#if defined(FNAF_MACOS)
+                    g_appRunning = false;   // clean shutdown after this frame
+#else
+                    exit(0);
+#endif
                 }
                 scareElapsed += 1.0f/60.0f;   // v2.18: advance AFTER the first frame renders (start on frame 0)
             } else if(state==GAME_STATE_POWER_OUT){
@@ -2599,12 +2657,7 @@ int main(int argc, char* argv[]){
                 // v2.7.13: elapsed drives the data "6" roll (nights 1-4)
                 g_render.RenderNightComplete(game.GetCurrentNight(), endFrames/60.0f);
             } else if(state==GAME_STATE_GAME_OVER){
-                if (g_creepyT >= 0.0f) {
-                    // v2.36: the 1/10000 "creepy start" screen (f14: full
-                    // screen face, silent — the same render as Golden Freddy's
-                    // kill, but WITHOUT the force-close; it ends on the title)
-                    g_render.RenderJumpscare(ANIM_COUNT, g_creepyT);
-                } else if(endFrames<600){
+                if(endFrames<600){
                     // v2.62 dump frame 4 "died" (was 1.6 s): fullscreen static
                     // (the static object's own 8-frame cycle) + ONE blip-flash
                     // pass ([23,23,23,4,25,6,8,9,10,21,22] @ 45 fps, then the
@@ -2656,12 +2709,7 @@ int main(int argc, char* argv[]){
             const bool skipEnd = endFrames>45 &&
                 (gi.cameraToggle||gi.pause||gi.back||gi.cameraUp||gi.cameraDown);
             bool done=false;
-            if (g_creepyT >= 0.0f) {
-                // v2.36: on the 1/10000 creepy screen — hold ~2.5 s (dump
-                // f14 is silent and simply ends on the title, NO exit)
-                g_creepyT += 1.0f/60.0f;
-                done = g_creepyT >= 2.5f;
-            } else if(state==GAME_STATE_NIGHT_COMPLETE){
+            if(state==GAME_STATE_NIGHT_COMPLETE){
                 const i32 c = game.GetCurrentNight();
                 if(c<5) done = (holdSec >= (f32)TimeConstants::NIGHT_COMPLETE_DISPLAY_SEC) || skipEnd;
                 else    done = (holdSec >= 12.0f) || skipEnd;  // paycheck/overtime/pink slip
@@ -2671,11 +2719,18 @@ int main(int argc, char* argv[]){
                 // "gameover" backroom holds 10 s (frame 8 group 4's own
                 // timer 10000). Frame 8 group 1 StopAlls on entry (the static
                 // loop ends), group 5 re-rolls random := Random(10000)+1 EVERY
-                // second, and a roll of 1 routes to the creepy start (f14).
+                // second, and a roll of 1 routes to "creepy end".
                 if (endFrames == 600) g_audio.StopAll();
-                if (endFrames >= 600 && (endFrames % 60) == 0 &&
-                    g_creepyT < 0.0f && (rand() % 10000) == 0) {
-                    g_creepyT = 0.0f;   // the face replaces the backroom at once
+                bool creepyRoll = (rand() % 10000) == 0;
+#if defined(FNAF_MACOS)
+                if (MacPlaytestActive() && MacPlaytestFlag("FNAF_FORCE_EGG"))
+                    creepyRoll = true;
+#endif
+                if (endFrames >= 600 && (endFrames % 60) == 0 && creepyRoll) {
+                    endFrames = 0;
+                    state = GAME_STATE_JUMPSCARE; scareElapsed = 0.0f;
+                    game.DebugTriggerGoldenFreddy();
+                    continue;
                 }
                 done = (holdSec >= 20.0f) || skipEnd;
             }
@@ -2715,14 +2770,15 @@ int main(int argc, char* argv[]){
                     Progress::Save(g_prog);
                 }
                 g_audio.StopAll();
-                g_creepyT = -1.0f;   // v2.36: leave the creepy screen (or never enter)
                 RefreshMenuFromProgress(menu);   // unlocks + stars from the save
                 StartTransition(state, GAME_STATE_MENU); menu.Reset(); tickCount=0; accumulator=0;
                 continue;
             }
         }
         Sleep(16);
-        if(tickCount>36000) break;
+#if !defined(FNAF_MACOS)
+        if(tickCount>36000) break;   // on a desktop this quit the app after 10 min
+#endif
     }
     ShutdownD3D();
     return 0;

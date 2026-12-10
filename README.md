@@ -335,7 +335,9 @@ ctest --test-dir /tmp/fnaf-macos-build --output-on-failure
 The macOS build stores progress and achievements locally in the user's
 Application Support directory. Keyboard controls: WASD to look, J/L and I/K
 for the right stick, arrows for camera navigation, Q/E for lights, 1/2 for
-doors, Space to confirm, Backspace to go back, and Return for Start.
+doors (press to close, press again to open), Space to raise the monitor or
+confirm, Backspace to go back, and Return for Start (it also confirms on the
+title). F and R are the pad's X and Y. Escape is not mapped.
 
 ## Controls (console scheme)
 
@@ -400,6 +402,15 @@ the SL module; SL's pak is ~1.5 GB, which cannot fit the 512 MB UMA pool
 eagerly. FNAF1/2/3/4 stay on the eager `Load()`. The games run **from HDD**,
 so the XDK's DVD stack (XFileCache, ReadFileScatter, physical sort keys)
 does not apply.
+
+### Repairing broken texture blocks
+
+The pack tool writes some DXT blocks with wrong colours (stray white pixels).
+Dump the images with CTFAK-CPP's "Image Dumper", then repair the pak in place:
+
+```sh
+python3 FNAF1-Recomp-proj/tools/repair_pak.py /path/to/fnaf1.pak "/path/to/output/Five Nights at Freddys/Images"
+```
 
 ## Saves
 

@@ -2,11 +2,9 @@
  * Five Nights at Freddy's 1 — Recompilation
  * MenuSystem.cpp: the title menu's logic
  *
- * v2.141: the stub screens (the night select and the two "[ZAGLUSHKA]"
- * placeholders) are GONE — they were never used. The title is the
- * original's own art (NEW GAME / CONTINUE / 6th night / Custom night);
- * night 7 (the custom night setup) is still reached through CONTINUE
- * after night 6, exactly like the original's row layout intends.
+ * The title is the original's own art. Four rows, as in the dump's title
+ * frame: New Game, Continue, 6th Night (after night 5) and Custom Night
+ * (after night 6).
  */
 
 #include "MenuSystem.h"
@@ -22,12 +20,17 @@ MenuSystem::MenuSystem()
     , m_unlockedNight(1)
     , m_lastCompletedNight(0)
     , m_hasSave(false)
+    , m_beat5(false)
+    , m_beat6(false)
     , m_lastStartWasNewGame(false)
 {
 }
 
-void MenuSystem::Init(i32 unlockedNight, i32 lastCompletedNight)
+void MenuSystem::Init(i32 unlockedNight, i32 lastCompletedNight,
+                      bool beat5, bool beat6)
 {
+    m_beat5 = beat5;
+    m_beat6 = beat6;
     m_unlockedNight = unlockedNight;
     if (m_unlockedNight < 1) m_unlockedNight = 1;
     if (m_unlockedNight > 7) m_unlockedNight = 7;
@@ -59,6 +62,9 @@ const char* MenuSystem::GetMainOptionLabel(int idx) const
 bool MenuSystem::IsMainOptionEnabled(int idx) const
 {
     if (idx == MENU_OPT_CONTINUE) return m_hasSave;
+    if (idx == MENU_OPT_SIXTH_NIGHT) return m_beat5;
+    if (idx == MENU_OPT_CUSTOM_NIGHT) return m_beat6;
+    if (idx == MENU_OPT_DEV) return false;   // Start+B opens it
     return true;
 }
 
@@ -88,10 +94,16 @@ MenuAction MenuSystem::Update(const MenuInput& in)
                 case MENU_OPT_CONTINUE:
                     if (m_hasSave) {
                         m_lastStartWasNewGame = false;   // v2.7.13
-                        // continue from next night
-                        m_selectedNight = m_lastCompletedNight + 1;
-                        if (m_selectedNight > 7) m_selectedNight = 7;
-                        if (m_selectedNight < 1) m_selectedNight = 1;
+                        m_selectedNight = GetContinueNight();
+                        return MENU_ACTION_START_NIGHT;
+                    }
+                    break;
+                case MENU_OPT_SIXTH_NIGHT:
+                case MENU_OPT_CUSTOM_NIGHT:
+                    if (IsMainOptionEnabled(m_mainSelection)) {
+                        m_lastStartWasNewGame = false;
+                        m_selectedNight =
+                            m_mainSelection == MENU_OPT_SIXTH_NIGHT ? 6 : 7;
                         return MENU_ACTION_START_NIGHT;
                     }
                     break;

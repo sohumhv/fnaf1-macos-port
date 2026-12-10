@@ -16,6 +16,7 @@ find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
 find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
 find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
 find_library(IMAGEIO_FRAMEWORK ImageIO REQUIRED)
+find_library(APPKIT_FRAMEWORK AppKit REQUIRED)
 
 add_library(fnaf_macos_input STATIC
     src/InputSystem.cpp
@@ -47,6 +48,7 @@ target_link_libraries(fnaf_metal_sprite_batch PUBLIC
     ${FOUNDATION_FRAMEWORK}
     ${COREGRAPHICS_FRAMEWORK}
     ${IMAGEIO_FRAMEWORK}
+    ${APPKIT_FRAMEWORK}
 )
 
 add_library(fnaf_macos_text_renderer STATIC
@@ -110,8 +112,11 @@ add_executable(fnaf_macos
     src/AppRegistryMac.cpp
     src/DebugConsole.cpp
     src/RoLMac.cpp
+    src/MacPlaytest.mm
     src/main.cpp
 )
+set_source_files_properties(src/MacPlaytest.mm PROPERTIES
+    COMPILE_OPTIONS "-fobjc-arc")
 target_include_directories(fnaf_macos PRIVATE include)
 target_compile_definitions(fnaf_macos PRIVATE FNAF_MACOS FNAF_LIVE_SAFE)
 target_compile_options(fnaf_macos PRIVATE -Wall -Wextra)

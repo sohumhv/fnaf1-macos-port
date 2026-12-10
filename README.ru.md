@@ -317,7 +317,9 @@ ctest --test-dir /tmp/fnaf-macos-build --output-on-failure
 Сохранения и достижения macOS хранятся локально в Application Support.
 Управление клавиатурой: WASD — осмотр, J/L и I/K — правый стик, стрелки —
 навигация камер, Q/E — свет, 1/2 — двери, Space — подтвердить,
-Backspace — назад, Return — Start.
+Backspace — назад, Return — Start (на заставке тоже подтверждает). Двери
+переключаются: нажатие закрывает, повторное открывает. F и R — X и Y
+геймпада. Escape не назначен.
 
 ## Управление (консольная схема)
 
@@ -380,6 +382,16 @@ ground-truth {index, filename, w, h, alpha} для сверки и для per-ga
 SL ~1.5 ГБ, жадная загрузка туда не влезает (512 МБ UMA). FNAF1/2/3/4 живут
 на жадном `Load()`. Игры идут **с HDD**, поэтому DVD-стек XDK (XFileCache,
 ReadFileScatter, physical sort keys) не применим.
+
+### Исправление повреждённых блоков текстур
+
+Инструмент упаковки записывает часть DXT-блоков с неверными цветами (лишние
+белые пиксели). Выгрузите изображения через «Image Dumper» из CTFAK-CPP и
+исправьте пак на месте:
+
+```sh
+python3 FNAF1-Recomp-proj/tools/repair_pak.py /path/to/fnaf1.pak "/path/to/output/Five Nights at Freddys/Images"
+```
 
 ## Сохранения
 

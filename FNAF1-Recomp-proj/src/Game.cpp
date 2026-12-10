@@ -6,6 +6,7 @@
 #include "Game.h"
 #include "SystemDate.h"
 #include <cstring>
+#include <cstdlib>
 
 namespace fnaf {
 
@@ -33,7 +34,7 @@ Game::Game()
     , m_jumpscareTriggered(false)
     , m_jumpscareAnimatronic(ANIM_FREDDY)
     , m_nightCompleteTimer(0.0f)
-    , m_simpleRNG(42)
+    , m_simpleRNG(static_cast<i32>(rand()))
 {
     m_callbacks = MakeNullCallbacks();
 }
@@ -74,7 +75,8 @@ void Game::Init(i32 night) {
         }
         // Night 4: Freddy starts at 1 + Random(2) (group 308)
         if (m_nightConfig->freddyRandomStart) {
-            m_ai.SetAILevel(ANIM_FREDDY, 1 + SimpleRandom(1, 2));
+            // 1 + Random(2), Random(n) being 0..n-1: Freddy starts at 1 or 2
+            m_ai.SetAILevel(ANIM_FREDDY, SimpleRandom(1, 2));
         }
     }
 
@@ -727,8 +729,8 @@ void Game::NotifyPowerUpdate() {
 
 
 i32 Game::SimpleRandom(i32 min, i32 max) {
-    m_simpleRNG = m_simpleRNG * 1664525 + 1013904223;
-    u32 val = static_cast<u32>(m_simpleRNG);
+    m_simpleRNG = static_cast<i32>(static_cast<u32>(m_simpleRNG) * 1664525u + 1013904223u);
+    u32 val = static_cast<u32>(m_simpleRNG) >> 16;
     i32 range = max - min + 1;
     if (range <= 0) return min;
     return min + static_cast<i32>(val % static_cast<u32>(range));

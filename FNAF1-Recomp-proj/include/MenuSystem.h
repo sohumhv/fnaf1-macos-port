@@ -29,6 +29,8 @@ enum MenuScreen {
 enum MainMenuOption {
     MENU_OPT_NEW_GAME = 0,
     MENU_OPT_CONTINUE,
+    MENU_OPT_SIXTH_NIGHT,   // after night 5 (beatgame)
+    MENU_OPT_CUSTOM_NIGHT,  // after night 6 (beat6)
     MENU_OPT_DEV,        // hidden debug/dev entry (Start+B opens it too)
     MENU_OPT_COUNT
 };
@@ -60,7 +62,8 @@ class MenuSystem {
 public:
     MenuSystem();
 
-    void Init(i32 unlockedNight = 1, i32 lastCompletedNight = 0);
+    void Init(i32 unlockedNight = 1, i32 lastCompletedNight = 0,
+              bool beat5 = false, bool beat6 = false);
     void Reset();
 
     // Feed input each tick (should be edge-triggered, caller handles debounce)
@@ -76,6 +79,10 @@ public:
     void SetHasSave(bool has) { m_hasSave = has; }
     i32  GetUnlockedNight() const { return m_unlockedNight; }
     bool HasSave() const { return m_hasSave; }
+    bool HasSixthNight() const { return m_beat5; }
+    bool HasCustomNight() const { return m_beat6; }
+    // the night Continue starts: the saved level, never past 5
+    i32  GetContinueNight() const { return m_unlockedNight > 5 ? 5 : m_unlockedNight; }
     // v2.7.13: true when the last START_NIGHT came from "New Game"
     bool LastStartWasNewGame() const { return m_lastStartWasNewGame; }
 
@@ -86,6 +93,8 @@ private:
     i32 m_unlockedNight;      // max selectable night (1..7)
     i32 m_lastCompletedNight;
     bool m_hasSave;
+    bool m_beat5;
+    bool m_beat6;
     bool m_lastStartWasNewGame;   // v2.7.13: last START_NIGHT was "New Game"
 
     // Helpers
