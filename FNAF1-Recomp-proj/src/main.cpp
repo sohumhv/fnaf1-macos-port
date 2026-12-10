@@ -1,6 +1,6 @@
 /**
  * Five Nights at Freddy's 1 -- Recompilation
- * main.cpp: Xbox 360 — D3D9 render + XAudio2 sound + full game flow
+ * main.cpp: Xbox 360 D3D9/XAudio2 and macOS SDL3/Metal application flow
  *
  * Boot flow (mirrors the original frame graph):
  *   DISCLAIMER (title frame String obj 0 + static) -> TITLE (bg img_431,
@@ -29,18 +29,38 @@
 #include "AppModules.h"   // v2.28: full AppModule type (banner prints Name/PakName)
 #include "DevIni.h"       // v2.111: the dev.ini flag parser
 
+#if defined(FNAF_MACOS)
+#include <SDL3/SDL.h>
+#include "MacMetalContext.h"
+typedef unsigned int DWORD;
+typedef unsigned short WORD;
+typedef unsigned char BYTE;
+typedef const wchar_t* LPCWSTR;
+#define D3DCOLOR_XRGB(r, g, b) (0xFF000000u | ((u32)(r) << 16) | ((u32)(g) << 8) | (u32)(b))
+#define XMB_ERRORICON 1
+#define XMB_WARNINGICON 2
+static void Sleep(unsigned int ms) { SDL_Delay(ms); }
+#else
 #include <xtl.h>
 #include <xinputdefs.h>   // XINPUT_KEYSTROKE / XINPUT_FLAG_KEYBOARD
+#endif
 #include "XdkCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
 #define PlatformSleepMs(ms) Sleep(ms)
+static bool g_appRunning = true;
 
 using namespace fnaf;
 
 // ============================================================
-//  D3D9 globals
+//  Platform renderer globals
 // ============================================================
+#if defined(FNAF_MACOS)
+static SDL_Window*       g_window = NULL;
+static MacMetalContext*  g_metalContext = NULL;
+static void*             g_pd3dDevice = NULL;
+#else
 static LPDIRECT3D9       g_pD3D = NULL;
 static LPDIRECT3DDEVICE9 g_pd3dDevice = NULL;
+#endif
 static TextRenderer      g_text;
 static DebugConsole      g_debugConsole;
 static SpriteBatch       g_batch;
@@ -106,6 +126,7 @@ static void RumbleKick(DWORD left, DWORD right, f32 seconds) {
 }
 
 static void TickRumble(f32 dt) {
+#if !defined(FNAF_MACOS)
     XINPUT_VIBRATION vib;
     vib.wLeftMotorSpeed  = (WORD)s_rumL;   // DWORD -> WORD (safe: <= 65535 cap)
     vib.wRightMotorSpeed = (WORD)s_rumR;
@@ -123,6 +144,10 @@ static void TickRumble(f32 dt) {
         }
     }
     XInputSetState(0, &vib);
+#else
+    (void)dt;
+    s_rumT = 0.0f;
+#endif
 }
 
 // Game reference for callbacks needing state
@@ -165,6 +190,34 @@ static void ShowFatalError(const char* titleA, const char* textA) {
 }
 
 static bool InitD3D() {
+#if defined(FNAF_MACOS)
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
+        ShowFatalError("SDL init failed", SDL_GetError());
+        return false;
+    }
+    g_window = SDL_CreateWindow("Five Nights at Freddy's 1",
+                                SCREEN_W, SCREEN_H, SDL_WINDOW_METAL);
+    if (!g_window) {
+        ShowFatalError("Window creation failed", SDL_GetError());
+        return false;
+    }
+    g_metalContext = MacMetalCreateContext(g_window);
+    if (!g_metalContext) {
+        ShowFatalError("Metal init failed", "Could not create the SDL Metal context");
+        return false;
+    }
+    g_pd3dDevice = g_metalContext;
+    if (!g_batch.Init(g_pd3dDevice)) {
+        ShowFatalError("Renderer init failed", g_batch.GetInitError());
+        return false;
+    }
+    if (!g_text.Init(g_pd3dDevice, &g_batch, 26)) {
+        ShowFatalError("TextRenderer init failed", "font atlas texture creation failed");
+        return false;
+    }
+    g_debugConsole.Init(&g_text, 128, 18);
+    return true;
+#else
     g_pD3D = Direct3DCreate9(D3D_SDK_VERSION);
     if (!g_pD3D) return false;
 
@@ -219,14 +272,29 @@ static bool InitD3D() {
     }
     g_debugConsole.Init(&g_text, 128, 18);
     return true;
+#endif
 }
 static void ShutdownD3D() {
     g_audio.Shutdown();
     g_pak.Unload();
     g_batch.Shutdown();
     g_text.Shutdown();
+#if defined(FNAF_MACOS)
+    ShutdownInput();
+    if (g_metalContext) {
+        MacMetalDestroyContext(g_metalContext);
+        g_metalContext = NULL;
+        g_pd3dDevice = NULL;
+    }
+    if (g_window) {
+        SDL_DestroyWindow(g_window);
+        g_window = NULL;
+    }
+    SDL_Quit();
+#else
     if (g_pd3dDevice) { g_pd3dDevice->Release(); g_pd3dDevice = NULL; }
     if (g_pD3D) { g_pD3D->Release(); g_pD3D = NULL; }
+#endif
 }
 
 // Common per-frame frame begin/end -------------------------------------------------
@@ -250,6 +318,11 @@ static u32 ColorForState(GameState state, f32 power) {
 static bool g_devMode  = false;
 static int  g_scottVisionPercent = 0;   // Scott Vision (Experimental), session only
 static bool FrameBegin(u32 clearColor) {
+#if defined(FNAF_MACOS)
+    if (!g_pd3dDevice || !g_batch.IsReady()) return false;
+    g_batch.Begin(clearColor);
+    return true;
+#else
     if (!g_pd3dDevice) return false;
     g_pd3dDevice->Clear(0, NULL, D3DCLEAR_TARGET, clearColor, 1.0f, 0);
     HRESULT hr = g_pd3dDevice->BeginScene();
@@ -259,9 +332,14 @@ static bool FrameBegin(u32 clearColor) {
         g_batch.Begin();
     }
     return SUCCEEDED(hr);
+#endif
 }
 static void FrameEnd() {
+#if defined(FNAF_MACOS)
     if (!g_pd3dDevice) return;
+#else
+    if (!g_pd3dDevice) return;
+#endif
     // v2.60: the on-screen console draws on FNAF1 (its log sink) or when the
     // DEV menu is open — the FNAF2+ titles render clean (user call: the boot
     // log was drawn over the FNAF2 menu).
@@ -289,9 +367,45 @@ static void FrameEnd() {
         strcmp(AppRegistry_Active()->Name(), "FNAF1") == 0) {
         g_batch.ApplyDeuteranomaly(g_scottVisionPercent);
     }
+#if defined(FNAF_MACOS)
+    g_batch.Present();
+#else
     g_pd3dDevice->EndScene();
     g_pd3dDevice->Present(NULL, NULL, NULL, NULL);
+#endif
 }
+
+#if defined(FNAF_MACOS)
+static void WideToUtf8(const wchar_t* text, char* output, size_t outputSize) {
+    size_t written = 0;
+    if (!output || outputSize == 0) return;
+    while (text && *text && written + 4 < outputSize) {
+        unsigned long codepoint = (unsigned long)*text++;
+        if (codepoint < 0x80) {
+            output[written++] = (char)codepoint;
+        } else if (codepoint < 0x800) {
+            output[written++] = (char)(0xC0 | (codepoint >> 6));
+            output[written++] = (char)(0x80 | (codepoint & 0x3F));
+        } else if (codepoint < 0x10000) {
+            output[written++] = (char)(0xE0 | (codepoint >> 12));
+            output[written++] = (char)(0x80 | ((codepoint >> 6) & 0x3F));
+            output[written++] = (char)(0x80 | (codepoint & 0x3F));
+        } else {
+            output[written++] = '?';
+        }
+    }
+    output[written] = '\0';
+}
+
+static void PumpPlatformEvents() {
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_EVENT_QUIT ||
+            event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+            g_appRunning = false;
+    }
+}
+#endif
 
 // v2.34/2.41: one XShowMessageBoxUI call with logging; returns
 // true only if the box actually completed (pressedOut valid).
@@ -306,6 +420,37 @@ static void FrameEnd() {
 static bool SysPrompt(const wchar_t* title, const wchar_t* text,
                       const wchar_t** buttons, DWORD nButtons,
                       DWORD focus, DWORD flags, DWORD* pressedOut) {
+#if defined(FNAF_MACOS)
+    char titleUtf8[256];
+    char textUtf8[1024];
+    SDL_MessageBoxButtonData buttonData[8];
+    char labels[8][128];
+    SDL_MessageBoxData data;
+    int pressed = -1;
+    DWORD count = nButtons > 8 ? 8 : nButtons;
+    DWORD i;
+
+    WideToUtf8(title, titleUtf8, sizeof(titleUtf8));
+    WideToUtf8(text, textUtf8, sizeof(textUtf8));
+    for (i = 0; i < count; ++i) {
+        WideToUtf8(buttons[i], labels[i], sizeof(labels[i]));
+        buttonData[i].flags = (i == focus)
+            ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0;
+        buttonData[i].buttonID = (int)i;
+        buttonData[i].text = labels[i];
+    }
+    data.flags = flags == XMB_ERRORICON ? SDL_MESSAGEBOX_ERROR :
+                 flags == XMB_WARNINGICON ? SDL_MESSAGEBOX_WARNING : SDL_MESSAGEBOX_INFORMATION;
+    data.window = g_window;
+    data.title = titleUtf8;
+    data.message = textUtf8;
+    data.numbuttons = (int)count;
+    data.buttons = buttonData;
+    data.colorScheme = NULL;
+    if (!SDL_ShowMessageBox(&data, &pressed)) return false;
+    if (pressedOut) *pressedOut = (DWORD)pressed;
+    return true;
+#else
     MESSAGEBOX_RESULT result;
     XOVERLAPPED overlapped;
 
@@ -347,6 +492,7 @@ static bool SysPrompt(const wchar_t* title, const wchar_t* text,
     }
     if (pressedOut) *pressedOut = result.dwButtonPressed;
     return true;
+#endif
 }
 
 // v2.35: a clean exit to the Xbox dashboard. exit(0) on XDK tears the
@@ -359,7 +505,11 @@ static void ExitToDashboard() {
     // an atexit handler would never run — hand the Ring of Light back to the
     // dashboard BEFORE the image switch (otherwise our last state sticks).
     rol::RestoreDefault();
+#if defined(FNAF_MACOS)
+    g_appRunning = false;
+#else
     XLaunchNewImage(NULL, NULL);
+#endif
 }
 
 // v2.97: CRT-managed exits (return from main, the deliberate exit(0) force
@@ -373,7 +523,11 @@ static bool ShowPakErrorScreen(){
     if (shown) { ExitToDashboard(); return false; }
     shown = true;
     LPCWSTR wszTitle = L"fnaf1.pak NOT FOUND";
+#if defined(FNAF_MACOS)
+    LPCWSTR wszText  = L"The game requires fnaf1.pak\nPlace it next to the application.";
+#else
     LPCWSTR wszText  = L"The game requires fnaf1.pak\nPlace it next to the .xex";
+#endif
     LPCWSTR awszButtons[] = { L"OK" };
     DWORD pressed = 0;
     SysPrompt(wszTitle, wszText, awszButtons, 1, 0, XMB_ERRORICON, &pressed);
@@ -1218,8 +1372,13 @@ static BootPakInfo ProbePak(const char* pakName) {
     info.present = false;
     info.valid = false;
     info.bytes = 0;
-    char path[128];
+    char path[1024];
+#if defined(FNAF_MACOS)
+    const char* basePath = SDL_GetBasePath();
+    Snprintf(path, sizeof(path), "%s%s", basePath ? basePath : "./", pakName);
+#else
     Snprintf(path, sizeof(path), "game:\\%s", pakName);
+#endif
     FILE* f = fopen(path, "rb");
     if (!f) return info;
     info.present = true;
@@ -1275,7 +1434,11 @@ static i32 RunBootSelector() {
     const i32 kMarkX = 122, kNameX = 156;
     const i32 kInfoX = 760, kInfoW = 424;
 
-    while (!selDone) {
+    while (!selDone && g_appRunning) {
+#if defined(FNAF_MACOS)
+        PumpPlatformEvents();
+        if (!g_appRunning) break;
+#endif
         GameInput gi; UpdateInput(gi);
         if (gi.cameraUp)   { do { cursor = (cursor + AppRegistry_Count() - 1) % AppRegistry_Count(); } while (!g_pakFound[cursor]); }
         if (gi.cameraDown) { do { cursor = (cursor + 1) % AppRegistry_Count(); } while (!g_pakFound[cursor]); }
@@ -1413,7 +1576,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.174 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.183 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1432,7 +1595,7 @@ int main(int argc, char* argv[]){
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.174 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.183 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
@@ -1494,8 +1657,14 @@ int main(int argc, char* argv[]){
     // Try load the ACTIVE module's pak from Xbox 360 canonical locations
     // (game:\ is XEX directory; e:\/hdd:\ are common on JTAG/RGH dashboards
     // like FSD or Aurora — re-enable those variants when needed)
-    char pakPath[128];
+    char pakPath[1024];
+#if defined(FNAF_MACOS)
+    const char* basePath = SDL_GetBasePath();
+    Snprintf(pakPath, sizeof(pakPath), "%s%s",
+             basePath ? basePath : "./", AppRegistry_Active()->PakName());
+#else
     Snprintf(pakPath, sizeof(pakPath), "game:\\%s", AppRegistry_Active()->PakName());
+#endif
     // v2.32: the module picks its loader — v2.92: every game but FNAF1
     // streams now. The eager paks crossed the 512 MB UMA pool once the
     // 8-bit sounds were expanded to 16-bit at pack time (FNAF2 died with
@@ -1619,7 +1788,11 @@ int main(int argc, char* argv[]){
     static const CameraId cameraSequence[]={CAM_1A,CAM_1B,CAM_1C,CAM_2A,CAM_2B,CAM_3,CAM_4A,CAM_4B,CAM_5,CAM_6,CAM_7};
     static const i32 cameraSequenceLen=11;
 
-    while(true){
+    while(g_appRunning){
+#if defined(FNAF_MACOS)
+        PumpPlatformEvents();
+        if (!g_appRunning) break;
+#endif
         GameInput gi; UpdateInput(gi);
         bool devToggled = false;   // v2.17: Start+B fired this frame (swallow it)
         // v2.92: boot timeline — the first module frame and the first lazy

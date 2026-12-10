@@ -283,20 +283,41 @@ FNaF1Module (активна)   FNaF2Module   FNaF3Module   … (FNAF4/SL/UCN)
 
 ## Сборка и запуск
 
-1. **Среда**: XDK-сборка — VS2010 + Xbox 360 XDK (`FNAF1-Recomp-proj.vcxproj`).
-   Кросплатформенность не цель; PC-путь в коде существует лишь как заглушки.
+1. **Среды**: Xbox 360 собирается в VS2010 + Xbox 360 XDK
+   (`FNAF1-Recomp-proj.vcxproj`). Нативная цель macOS использует CMake,
+   Apple Clang, SDL3 и Metal; сейчас поддерживается только FNAF1.
 2. **Новые файлы** добавлять в `.vcxproj` вручную (файлы проекта синхронизируются
    между машинами; в репо их список = `src/` + `include/`).
-3. **Ассеты**: рядом с XEX должен лежать `fnaf1.pak` (см. «Конвейер ассетов»).
-   Без него — системное окно «Missing fnaf1.pak».
-4. **Запуск**: Xenia для быстрой итерации или консоль (RGH/JTAG, игра с HDD).
+3. **Ассеты**: в Steam-версии нет готового `fnaf1.pak`; создайте его из
+   собственного `FiveNightsatFreddys.exe` с помощью CTFAK-CPP (см. «Конвейер
+   ассетов»). Храните пак локально и положите его рядом с исполняемым файлом
+   (`fnaf_macos` на macOS или XEX на Xbox).
+4. **Запуск на Xbox**: Xenia для быстрой итерации или консоль (RGH/JTAG, игра с HDD).
    Если рядом лежит несколько `*.pak` — на старте появляется **меню выбора
    частей** (D-pad — выбор, A — запуск, B — FNAF1; справа — bundle, статус и
    готовность). Аргументы: `1..7` — стартовая
    ночь, `fnaf2`/`fnaf3`/`fnaf4`/`sl` — принудительный модуль (dev).
-5. **Две сборки**: по умолчанию — системная (сейв/ачивки в XContent);
+5. **Варианты Xbox-сборки**: по умолчанию — системная (сейв/ачивки в XContent);
    `FNAF_LIVE_SAFE` — лайвсейф-вариант (сейв в `game:\save\freddy`,
    ачивки локально).
+
+### Нативная сборка macOS (FNAF1)
+
+Установите SDL3, затем соберите и запустите версию для Apple Silicon:
+
+```sh
+cmake -S FNAF1-Recomp-proj -B /tmp/fnaf-macos-build \
+  -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake --build /tmp/fnaf-macos-build
+ctest --test-dir /tmp/fnaf-macos-build --output-on-failure
+# Скопируйте созданный RecompPack/fnaf1.pak рядом с исполняемым файлом, затем:
+/tmp/fnaf-macos-build/fnaf_macos
+```
+
+Сохранения и достижения macOS хранятся локально в Application Support.
+Управление клавиатурой: WASD — осмотр, J/L и I/K — правый стик, стрелки —
+навигация камер, Q/E — свет, 1/2 — двери, Space — подтвердить,
+Backspace — назад, Return — Start.
 
 ## Управление (консольная схема)
 
@@ -335,9 +356,9 @@ FNaF1Module (активна)   FNaF2Module   FNaF3Module   … (FNAF4/SL/UCN)
 цикл для любой игры серии:
 
 ```bash
-# 1) Сделать дамп ресурсов и создать файл .pak, оптимизированный для GPU (всё происходит в оперативной памяти, поэтому требуется 2+ ГБ ОЗУ):
-./build/ctfak-cpp(.exe)  <game>.exe
-Введите «1» для перекомпиляции ассетов
+# Создать GPU-ready пак из собственной Steam-версии (нужно 2+ ГБ ОЗУ):
+./build/ctfak-cpp -path "/path/to/FiveNightsatFreddys.exe" \
+  -tool "Recomp Pack" -dumps "/path/to/output" -closeonfinish
 ```
 
 Результат в `build/Dumps/<Game>/`:

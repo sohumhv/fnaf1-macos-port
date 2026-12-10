@@ -228,9 +228,12 @@ SpriteBatch::SpriteBatch()
     , m_panPS(0)
     , m_deuteranomalyPS(0)
     , m_backRT(0)
+    , m_whiteTex(0)
     , m_panReady(false)
     , m_perspGeom()      // v2.66: defaults set in Init (FNAF1's office)
     , m_ready(false)
+    , m_capturing(false)
+    , m_pointSampling(false)
 {
     m_initError[0] = '\0';
     // FNAF1's serialized office object: 1324x754 at (-22,-22) over 1280x720
@@ -379,6 +382,12 @@ void SpriteBatch::Begin()
 {
     m_vertexCount = 0;
     m_currentTexture = 0;
+}
+
+void SpriteBatch::Begin(u32 clearColor)
+{
+    (void)clearColor;
+    Begin();
 }
 
 void SpriteBatch::Draw(void* tex, float x, float y, float w, float h,
@@ -584,6 +593,10 @@ void SpriteBatch::SetPerspectiveGeometry(const PerspGeom& g) {
 void SpriteBatch::End()
 {
     Flush();
+}
+
+void SpriteBatch::Present()
+{
 }
 
 // v2.57: point-sampled single quad. Paint order stays exact: queued LINEAR

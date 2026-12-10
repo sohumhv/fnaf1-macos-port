@@ -32,9 +32,11 @@
 ```
 ┌────────────────────────────────────────────────────────────┐
 │ CORE (app shell) — main.cpp + общие системы                │
-│  D3D9-устройство и цикл 60 Гц, SpriteBatch/рендер-таргеты, │
+│  D3D9/Metal-устройство и цикл 60 Гц, SpriteBatch/рендер-   │
+│  таргеты,                                                   │
 │  TextRenderer, PakLoader, AudioSystem (XAudio2 dB-микшер), │
-│  InputSystem (XInput), фейды, XShowMessageBoxUI-обвязка,   │
+│  InputSystem (XInput/SDL3 → общий GameInput), фейды,       │
+│  XShowMessageBoxUI-обвязка,                                │
 │  XContent/Progress-обвязка, ачивки-пайплайн, DebugConsole  │
 ├────────────────────────────────────────────────────────────┤
 │ AppModule (контракт, include/AppModule.h)                  │
@@ -49,6 +51,41 @@
 Ядро НЕ включает игровые заголовки и говорит с игрой только через
 AppModule. Модуль не владеет устройством и циклом: получает AppServices
 (audio/pak/batch/text) и очередит квадры между Begin/End ядра.
+
+Ввод преобразуется в общий `GameInput` из платформенного снимка контроллера.
+Xbox использует XInput; macOS-адаптер SDL3 принимает геймпад и клавиатуру
+(WASD/JLIK, стрелки, Q/E, 1/2, Space, Backspace, Return).
+
+В `CMakeLists.txt` добавлена нативная цель `fnaf_macos`: SDL3 создаёт окно,
+обрабатывает ввод и диалоги, Metal выполняет рендеринг, а существующий цикл
+FNAF1 запускается через отдельный реестр только с FNAF1. Достижения сохраняются
+локально; прогресс пишется в
+`~/Library/Application Support/FNAFRecomp/FNAFRecomp`. SDL3 управляет звуком,
+сохраняя little-endian PCM для macOS. Функции Xbox Ring of Light на macOS
+намеренно пустые. Для запуска положите `fnaf1.pak` рядом с исполняемым файлом.
+Проверка полного игрового запуска ожидает этот оригинальный pak, которого в
+рабочем пространстве нет.
+
+На macOS с установленным SDL3:
+
+```sh
+cmake -S FNAF1-Recomp-proj -B /tmp/fnaf-macos-build -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake --build /tmp/fnaf-macos-build
+ctest --test-dir /tmp/fnaf-macos-build --output-on-failure
+```
+
+Запуск: `/tmp/fnaf-macos-build/fnaf_macos`. Для runtime Metal smoke test
+используйте `-DFNAF_RUN_METAL_SMOKE_TESTS=ON`; он открывает отдельное окно и
+проверяет один кадр рендеринга.
+
+`PakLoader` также содержит путь загрузки и освобождения Metal-текстур для
+eager-загрузки; `LoadStreaming` на macOS явно возвращает `false`. CMake
+собирает этот загрузчик со строгими предупреждениями, но его работа пока
+не проверена на реальных текстурах пака и не подключена к игровому циклу.
+Опциональный Metal smoke test проверяет размеры/форматы и преобразование
+тестовых блоков RGBA8, DXT1 и DXT5.
+Общий `TextRenderer` также используется приложением на macOS: ImageIO/CoreGraphics
+декодируют встроенный PNG-атлас, который загружается как RGBA-текстура Metal.
 
 Реестр: `AppRegistry` (include/AppRegistry.h, src/AppRegistry.cpp).
 Сейчас активен всегда FNAF1; селектор на титуле — stage 5.

@@ -1,13 +1,13 @@
 /**
  * Five Nights at Freddy's 1 — Recompilation
- * SpriteBatch.h: 2D sprite batch for Xbox 360 D3D9 (Xenos, VS2010 XDK)
+ * SpriteBatch.h: 2D sprite batch for Xbox 360 D3D9 and macOS Metal
  *
  * Xenos has NO fixed-function pipeline: every draw needs a real
  * vertex+pixel shader. Shaders are compiled at RUNTIME from an embedded
  * HLSL string via D3DXCompileShader (verified present in the XDK
  * d3dx9shader.h, profiles promoted to vs_3_0/ps_3_0). No offline .vsh/.psh
  * files are needed anymore -- this removes the manual fxc build step that
- * caused the "black screen" when Shaders/*.vsh were missing next to the xex.
+ * caused a black screen when the external shader files were missing.
  */
 
 #ifndef FNAF_SPRITE_BATCH_H
@@ -21,8 +21,8 @@
 #include <d3dx9.h>
 typedef D3DDevice D3DDeviceX;
 typedef D3DTexture D3DTextureX;
-#else
-#error "Only Xbox 360 target supported"
+#elif !defined(FNAF_MACOS)
+#error "Define FNAF_MACOS for the native Metal backend"
 #endif
 
 namespace fnaf {
@@ -50,6 +50,9 @@ public:
     bool IsReady() const { return m_ready; }
 
     void Begin();
+    // Metal-only clear-color overload; the Xbox frame wrapper clears D3D
+    // before calling Begin().
+    void Begin(u32 clearColor);
     void Draw(void* tex, float x, float y, float w, float h,
               float u0, float v0, float u1, float v1,
               u32 color);
@@ -72,7 +75,7 @@ public:
     void DrawSolid(float x, float y, float w, float h, u32 argb);
 
     // General-purpose explicit triangle list in screen space (same vertex
-    // layout as the quad path); one DrawPrimitiveUP for a whole mesh.
+    // layout as the quad path).
     // Flushes any queued quads first, so paint order stays exact.
     // (No longer used by the Perspective path -- v2.8 replaced the bent mesh
     // with the render-target + parabola shader.)
@@ -104,6 +107,9 @@ public:
     void ApplyDeuteranomaly(int percent);
 
     void End();
+    // macOS ends the frame after optional post-processing and presents the
+    // SDL-owned Metal drawable here. The Xbox implementation is a no-op.
+    void Present();
 
 private:
     void SetupRenderState();
@@ -125,6 +131,8 @@ private:
     bool  m_panReady;
     PerspGeom m_perspGeom;   // v2.66: per-game perspective geometry
     bool  m_ready;
+    bool  m_capturing;
+    bool  m_pointSampling;
     char  m_initError[192];
 };
 

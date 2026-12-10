@@ -1,6 +1,6 @@
 /**
- * InputSystem.h: Xbox 360 controller mapping - console-accurate (§7)
- * VS2010 compatible, XInput only
+ * InputSystem.h: platform-neutral game controls and controller snapshots
+ * VS2010-compatible
  */
 
 #ifndef FNAF_INPUT_SYSTEM_H
@@ -13,11 +13,43 @@ namespace fnaf {
 
 #define INPUT_DEADZONE 0.24f
 
+enum ControllerButton {
+    CONTROLLER_BUTTON_A             = 1u << 0,
+    CONTROLLER_BUTTON_B             = 1u << 1,
+    CONTROLLER_BUTTON_X             = 1u << 2,
+    CONTROLLER_BUTTON_Y             = 1u << 3,
+    CONTROLLER_BUTTON_START         = 1u << 4,
+    CONTROLLER_BUTTON_DPAD_UP       = 1u << 5,
+    CONTROLLER_BUTTON_DPAD_DOWN     = 1u << 6,
+    CONTROLLER_BUTTON_DPAD_LEFT     = 1u << 7,
+    CONTROLLER_BUTTON_DPAD_RIGHT    = 1u << 8,
+    CONTROLLER_BUTTON_LEFT_SHOULDER = 1u << 9,
+    CONTROLLER_BUTTON_RIGHT_SHOULDER= 1u << 10,
+    CONTROLLER_BUTTON_LEFT_STICK    = 1u << 11,
+    CONTROLLER_BUTTON_RIGHT_STICK   = 1u << 12,
+    CONTROLLER_BUTTON_GUIDE         = 1u << 13
+};
+
+struct ControllerSnapshot {
+    bool connected;
+    float leftX;
+    float leftY;
+    float rightX;
+    float rightY;
+    float leftTrigger;
+    float rightTrigger;
+    unsigned int buttons;
+
+    ControllerSnapshot()
+        : connected(false), leftX(0), leftY(0), rightX(0), rightY(0),
+          leftTrigger(0), rightTrigger(0), buttons(0) {}
+};
+
 struct GameInput {
     float lookDir;          // -1.0 left, 0 center, 1.0 right (Left Stick X)
     float lookDirY;         // v2.60: Left Stick Y (-1 down, +1 up; deadzoned)
     float aimX;             // v2.157: Right Stick X (-1 left, 1 right; deadzoned)
-    float aimY;             // v2.157: Right Stick Y (-1 down, +1 up; deadzoned)
+    float aimY;             // v2.157: Right Stick Y (-1 down, 1 up; deadzoned)
     bool leftLightToggle;   // LB toggle
     bool rightLightToggle;  // RB toggle
     bool leftDoorToggle;    // LT toggle (>128)
@@ -54,8 +86,14 @@ struct GameInput {
                   bHeld(false), guidePressed(false) {}
 };
 
-// Poll XInput and fill GameInput with toggle detection (edge)
+// Convert a platform-neutral controller snapshot to game controls.
+void UpdateInputFromSnapshot(GameInput& out, const ControllerSnapshot& state);
+
+// Poll the active platform's input backend and fill GameInput.
+// The SDL3 desktop mapping uses WASD for movement, JLIK for the right stick,
+// arrow keys for the D-pad, and Q/E/1/2/Space/Backspace/Return for actions.
 void UpdateInput(GameInput& out);
+void ShutdownInput();
 
 // Also expose low-level MenuInput for menu (reuse GameInput)
 MenuInput PollMenuInputFromGameInput(const GameInput& gi);

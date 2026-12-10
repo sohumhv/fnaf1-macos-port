@@ -1,13 +1,12 @@
 /**
  * Five Nights at Freddy's 1 -- Recompilation
- * TextRenderer.h: bitmap-font text rendering for Xbox 360 XDK
+ * TextRenderer.h: bitmap-font text rendering for Xbox 360 and macOS
  *
  * The XDK has no ID3DXFont and no GDI -- the previous stub version of this
  * class drew NOTHING, which contributed to the "black screen". v2.2 renders
- * real text: an embedded 160x160 RGBA atlas (ASCII 32..126, Liberation Mono)
- * is decoded with D3DXCreateTextureFromFileInMemoryEx (present in the XDK
- * d3dx9tex.h) and each character is batched as a white-glyph quad through
- * fnaf::SpriteBatch, tinted by the requested color.
+ * real text: an embedded RGBA atlas (ASCII 32..126) is decoded by the
+ * platform backend, then each character is batched as a white-glyph quad
+ * through fnaf::SpriteBatch and tinted by the requested color.
  */
 
 #ifndef FNAF_TEXTRENDERER_H
@@ -21,7 +20,7 @@
 #include <d3d9.h>
 #include <d3dx9.h>
 typedef D3DDevice D3DDeviceX;
-#else
+#elif !defined(FNAF_MACOS)
 #error "Only Xbox 360 target supported"
 #endif
 

@@ -7,12 +7,9 @@
  *
  *   - the per-face, per-glyph advance is in g_fontAdvances[][]
  *   - the face names are in g_fontFaceNames[]
- *   - decoded at runtime via D3DXCreateTextureFromFileInMemoryEx
- *     (verified present in the Xbox 360 XDK d3dx9tex.h)
+ *   - decoded at runtime by the Xbox D3DX or macOS ImageIO backend
  */
 #pragma once
-
-#include <basetsd.h>
 
 #define FONT_ATLAS_CELL      16
 #define FONT_ATLAS_ADVANCE   10

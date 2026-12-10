@@ -301,20 +301,41 @@ FNaF1Module (active)   FNaF2Module   FNaF3Module   … (FNAF4/SL/UCN)
 
 ## Building and running
 
-1. **Toolchain**: XDK build — VS2010 + Xbox 360 XDK (`FNAF1-Recomp-proj.vcxproj`).
-   Cross-platform is not a goal; the PC paths in the code are stubs.
+1. **Toolchains**: Xbox 360 uses VS2010 + Xbox 360 XDK
+   (`FNAF1-Recomp-proj.vcxproj`). The native macOS target uses CMake, Apple
+   Clang, SDL3, and Metal; it currently supports FNAF1 only.
 2. **New files** must be added to the `.vcxproj` manually (the project tree is
    synced between machines; the file list is simply `src/` + `include/`).
-3. **Assets**: `fnaf1.pak` must sit next to the XEX (see "Asset pipeline").
-   Without it you get the system "Missing fnaf1.pak" message box.
-4. **Running**: Xenia for fast iteration, or a console (RGH/JTAG — the game
+3. **Assets**: the Steam install does not contain `fnaf1.pak`; generate it
+   from your own `FiveNightsatFreddys.exe` with CTFAK-CPP (see "Asset
+   pipeline"). Keep the generated pack local and place it next to the
+   executable (`fnaf_macos` on macOS, the XEX on Xbox).
+4. **Xbox running**: Xenia for fast iteration, or a console (RGH/JTAG — the game
    runs from HDD). When several `*.pak` bundles are present, boot shows a
    **game selector** (D-pad select, A launch, B = FNAF1). Command-line
    arguments: `1..7` picks the starting night, `fnaf2`/`fnaf3`/`fnaf4`/`sl`
    force a module (dev).
-5. **Two builds**: default — system (saves/achievements in XContent);
+5. **Xbox build variants**: default — system (saves/achievements in XContent);
    `FNAF_LIVE_SAFE` — the live-safe variant (save at `game:\save\freddy`,
    local achievements).
+
+### Native macOS build (FNAF1)
+
+With SDL3 installed, build and run the Apple Silicon executable:
+
+```sh
+cmake -S FNAF1-Recomp-proj -B /tmp/fnaf-macos-build \
+  -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake --build /tmp/fnaf-macos-build
+ctest --test-dir /tmp/fnaf-macos-build --output-on-failure
+# Copy the generated RecompPack/fnaf1.pak beside the executable, then:
+/tmp/fnaf-macos-build/fnaf_macos
+```
+
+The macOS build stores progress and achievements locally in the user's
+Application Support directory. Keyboard controls: WASD to look, J/L and I/K
+for the right stick, arrows for camera navigation, Q/E for lights, 1/2 for
+doors, Space to confirm, Backspace to go back, and Return for Start.
 
 ## Controls (console scheme)
 
@@ -353,9 +374,9 @@ C++ reimplementation of a Clickteam Fusion runtime dumper/repacker. The full
 cycle for any game in the series:
 
 ```bash
-# 1) dump assets and make GPU-ready .pak (All happends in RAM, so need 2+ GB of RAM):
-./build/ctfak-cpp(.exe)  <game>.exe 
-Type "1" for Recomp Pack 
+# Build a GPU-ready pack from your own Steam executable (requires 2+ GB RAM):
+./build/ctfak-cpp -path "/path/to/FiveNightsatFreddys.exe" \
+  -tool "Recomp Pack" -dumps "/path/to/output" -closeonfinish
 ```
 
 Results land in `build/Dumps/<Game>/`:

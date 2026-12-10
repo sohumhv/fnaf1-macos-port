@@ -3,6 +3,90 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.183 — Claude handoff and interactive playtest plan
+
+- Added repository instructions and a session handoff covering the verified
+  Steam asset pack, macOS smoke-test status, and remaining gameplay validation.
+- Added an interactive checklist for Nights 1–7 and the separate
+  20/20/20/20 Custom Night run, with an observation template.
+
+## v2.182 — Steam asset and native macOS build instructions
+
+- Updated the bilingual READMEs to clarify that `fnaf1.pak` is generated
+  locally from the user's Steam executable with CTFAK-CPP, not included in
+  the Steam install or repository.
+- Added the native arm64 macOS build/run steps and keyboard controls; corrected
+  the outdated claim that cross-platform builds were not supported.
+
+## v2.181 — native macOS FNAF1 application target
+
+- Added the SDL3/Metal desktop loop around the existing FNAF1 state machine,
+  including window-close handling and native message boxes; Xbox D3D9 remains
+  on its existing path.
+- Added the FNAF1-only macOS module registry, local achievement behavior, and
+  progress saves under the user's Application Support directory.
+- Added SDL3 audio playback for the native target; PCM remains little-endian
+  for SDL while the Xbox XAudio2 byte-order path is unchanged.
+- CMake now builds the `fnaf_macos` arm64 executable. The native app still
+  needs a real `fnaf1.pak` beside the executable for runtime/game validation;
+  that asset was not available in this workspace.
+
+## v2.178 — macOS eager pak texture path
+
+- Added the Metal texture upload/release path to `PakLoader` for eager loading;
+  streaming is explicitly unavailable on the macOS FNAF1 target.
+- Added `PakLoader.cpp` to the macOS CMake build with strict warnings and
+  added a test that confirms streaming is rejected; removed unused locals from
+  the 8-bit PCM byte-order vote path.
+- The opt-in Metal smoke test now checks RGBA8, DXT1, and DXT5 texture
+  dimensions, pixel formats, and expected pak-to-Metal block bytes.
+- The game executable and validation against real pak textures remain
+  outstanding.
+
+## v2.179 — macOS bitmap text backend
+
+- Added ImageIO/CoreGraphics decoding for the embedded font atlas and uploads
+  the straight-alpha RGBA texture to Metal; the Xbox D3DX path is unchanged.
+- The Metal smoke test now initializes the shared text renderer and draws
+  sample text using the atlas.
+- This is renderer support only; the FNAF1 game loop and audio backend remain
+  unported.
+
+## v2.180 — native FNAF1 logic/render compilation
+
+- Added the FNAF1 game logic and `GameRender` sources to the macOS CMake build
+  alongside input, Metal, pak loading, and bitmap text support.
+- These compile into a static core library only; the Xbox-dependent app loop,
+  audio, saves, and native executable are still outstanding.
+
+## v2.177 — CMake test harness for the macOS port
+
+- Added a macOS-only CMake harness for the SDL3 input mapping and Metal
+  sprite-batch tests, with Apple Silicon selected through the standard
+  `CMAKE_OSX_ARCHITECTURES=arm64` setting.
+- The default CTest run is headless; the Metal window smoke test is opt-in.
+  The harness does not yet build the game.
+
+## v2.176 — initial Metal sprite batch for the macOS port
+
+- Added an Objective-C++ Metal implementation behind the existing
+  `SpriteBatch` interface, including quad batching, point sampling,
+  perspective capture/warp, and the optional deuteranomaly filter.
+- Added an SDL-owned Metal context and a runtime smoke test; the Xbox D3D9
+  implementation remains in the existing Visual Studio project.
+- The native game loop, texture/audio backends, and macOS build target are
+  still outstanding; this renderer is not yet a playable macOS build.
+
+## v2.175 — platform-neutral input mapping for the macOS port
+
+- Game controls now consume a platform-neutral controller snapshot; the
+  Xbox XInput adapter feeds the same mapping, preserving the existing pad
+  layout and edge-triggered actions.
+- Added an SDL3 macOS input adapter for SDL gamepads and keyboard controls,
+  establishing the first platform boundary for the Apple Silicon port.
+- This is input groundwork only; the Metal renderer and macOS application
+  loop are not yet integrated.
+
 ## v2.174 — the dump's operator codes decoded: three FNAF2 rules were misread
 
 - **Operator 4 in the dumps is "-" and operator 6 is "*"** (and the

@@ -20,6 +20,9 @@
 #include <cstdlib>    // atoi
 #include <cstddef>   // offsetof
 #include <ctime>      // time/localtime (v2.74: the system date)
+#if defined(FNAF_MACOS)
+#include <SDL3/SDL.h>
+#endif
 #if !defined(FNAF_LIVE_SAFE)
 #include <xtl.h>
 #include <xbox.h>
@@ -42,6 +45,12 @@ static const char* kAchFile = "fnaf_ach.ini";
 // the container itself resolves through the kSaveContainers table.
 static const char* const kF1SaveFile = "freddy";
 
+#if !defined(FNAF_LIVE_SAFE)
+typedef WCHAR SaveWideChar;
+#else
+typedef wchar_t SaveWideChar;
+#endif
+
 // ---------------------------------------------------------------------------
 // v2.80: ONE XCONTENT CONTAINER PER GAME MODULE ("как миры Minecraft").
 // Pre-v2.80 every module's file rode in a single container ("freddy" under
@@ -56,7 +65,7 @@ struct SaveContainerSpec {
     const char* files[2];        // the module's file names (module-unique)
     const char* rootName;        // the XContent mount root
     const char* fileName;        // the STFS package name
-    const WCHAR* displayName;    // the dashboard tile
+    const SaveWideChar* displayName; // the dashboard tile
 };
 static const SaveContainerSpec kSaveContainers[] = {
     // FNAF1: the ORIGINAL container, byte-for-byte today's tile — its
@@ -321,13 +330,23 @@ static void StorageClose() {
 
 #else  // FNAF_LIVE_SAFE — local "game:\save\" folder, no Xbox system APIs
 
-static void EnsureLocalDir() { _mkdir("game:\\save"); }   // EEXIST/any error ignored
-
 static FILE* StorageOpen(const char* file, const char* mode, bool /*create*/) {
-    EnsureLocalDir();
+#if defined(FNAF_MACOS)
+    char* directory = SDL_GetPrefPath("FNAFRecomp", "FNAFRecomp");
+    if (!directory) {
+        printf("SAVE: SDL_GetPrefPath failed: %s\n", SDL_GetError());
+        return 0;
+    }
+    char path[1024];
+    fnaf::Snprintf(path, sizeof(path), "%s%s", directory, file);
+    SDL_free(directory);
+    return fopen(path, mode);
+#else
+    _mkdir("game:\\save");   // EEXIST/any error ignored
     char path[160];
     fnaf::Snprintf(path, sizeof(path), "game:\\save\\%s", file);
     return fopen(path, mode);
+#endif
 }
 static void StorageClose() { /* nothing mounted to close */ }
 

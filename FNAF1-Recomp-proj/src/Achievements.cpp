@@ -266,6 +266,7 @@ void Achievements::Save() {
 // ---- v2.62: the FNAF2 add-on slots (ids 11..20) ----
 
 // v2.35: human-readable names for the XDK results achievements can hit.
+#if !defined(FNAF_LIVE_SAFE)
 static const char* AchErrName(DWORD res) {
     switch (res) {
         case ERROR_SUCCESS:          return "OK";
@@ -276,6 +277,7 @@ static const char* AchErrName(DWORD res) {
         default: return "?";
     }
 }
+#endif
 
 void Achievements::UnlockFnaf2(int slot) {
     if (slot < 0 || slot > 9) return;

@@ -167,20 +167,32 @@ public:
 
 private:
     struct VoiceSlot {
-        void*  voice;        // IXAudio2SourceVoice*
+        void*  voice;        // IXAudio2SourceVoice* or SDL_AudioStream*
         char   name[64];
         int    channel;      // v2.16: mixer channel this voice is bound to (-1 = none)
         float  pan;          // v2.91: channel pan at play time (-1..1)
         u32    sourceChannels;
         DecodedAudio decoded; // owned only for a compressed passthrough blob
+#if defined(FNAF_MACOS)
+        const u8* audioData;
+        u32 audioSize;
+        bool looping;
+#endif
         bool   inUse;
     };
 
     void FreeSlot(int idx);
     bool PlayInternal(PakLoader* pak, const char* sndName, bool loop, float volume, int channel);
 
+#if defined(FNAF_MACOS)
+    u32 m_deviceId;          // SDL_AudioDeviceID
+    u32 m_outputFormat;      // SDL_AudioFormat
+    u32 m_outputChannels;
+    u32 m_outputSampleRate;
+#else
     void* m_xaudio;          // IXAudio2*
     void* m_master;          // IXAudio2MasteringVoice*
+#endif
     VoiceSlot m_slots[16];
     int   m_slotCount;
     float m_channelVolumeDb[32];   // v2.19: per-channel volume in dB (default 0.0 = unity)

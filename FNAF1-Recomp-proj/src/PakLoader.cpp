@@ -15,6 +15,32 @@
 #include <xtl.h>
 #include <d3d9.h>
 #include <xgraphics.h>   // XGGetGpuFormat, XGTileTextureLevel
+#elif defined(FNAF_MACOS)
+#include "MacMetalContext.h"
+#include <pthread.h>
+
+typedef pthread_mutex_t CRITICAL_SECTION;
+typedef void* HANDLE;
+
+static void DeleteCriticalSection(CRITICAL_SECTION* lock)
+{
+    pthread_mutex_destroy(lock);
+}
+
+static void EnterCriticalSection(CRITICAL_SECTION* lock)
+{
+    pthread_mutex_lock(lock);
+}
+
+static void LeaveCriticalSection(CRITICAL_SECTION* lock)
+{
+    pthread_mutex_unlock(lock);
+}
+
+static int SetEvent(HANDLE)
+{
+    return 0;
+}
 #endif
 
 namespace fnaf {
@@ -241,8 +267,6 @@ static int SndPcmByteOrderVote(const u8* p, u32 bytes, u32 bits) {
         // For unsigned 8-bit, silence is around 128
         const u32 n = bytes;
         if (n < 512) return -1;
-        u32 scan = n < 2000000u ? n : 2000000u;
-        u64 sumLE = 0, sumBE = 0;  // Same calculation for 8-bit (byte order doesn't matter for 8-bit)
         // Actually 8-bit doesn't have byte order issues, it's just bytes
         // But we check if it's treated as 16-bit LE vs BE
         // For 8-bit, there's no byte order issue - return -1 (abstain)
@@ -387,7 +411,7 @@ void PakLoader::NormalizeSounds() {
         s.format = 0;
     }
 
-    // ---- pass 4: final byte order for THIS platform ---------------------
+    // ---- pass 4: final byte order for the Xbox 360 ----------------------
     // XDK doc "Audio Data and Endianness" (audio_overview_xaudio2_
     // endianness.htm): "On Xbox 360, PCM audio whose WAVEFORMATEX format
     // contains a wBitsPerSample value of 16 or 32 should byte-swap its
@@ -396,16 +420,22 @@ void PakLoader::NormalizeSounds() {
     // PPC and does no conversion of its own — feeding it the PC-convention
     // little-endian PCM16 produced by passes 1-3 plays as pure noise
     // (exactly the "noise is still there" report from the console build).
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     for (int i = 0; i < m_numSounds; ++i) {
         PakLoadedSound& s = m_sounds[i];
         if (s.format != 0 || s.bits != 16) continue;
         if (!s.data || s.dataSize < 2) continue;
         SndSwap16InPlace(s.data, s.dataSize);
     }
+#endif
 
     // v2.7.4: name the normalization target in the log so the running XEX
     // is diagnosable from the console output alone
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     const char* sndTarget = "BE(360)";
+#else
+    const char* sndTarget = "LE(host)";
+#endif
     printf("PakLoader: sounds normalized (riff=%d swapped=%d 8bit=%d, vote %d/%d, target %s)\n",
            m_sndRiff, m_sndSwapped, m_snd8bit, voteSwap, voteNative, sndTarget);
 }
@@ -423,6 +453,7 @@ u32 PakLoader::LoadBE32(const u8* p)
 void PakLoader::Unload()
 {
     // v2.29: stop the streaming preload worker first
+#if !defined(FNAF_MACOS)
     if (m_thread || m_wakeEvent) {
         m_quit = true;
         if (m_wakeEvent) SetEvent((HANDLE)m_wakeEvent);
@@ -430,12 +461,19 @@ void PakLoader::Unload()
         if (m_wakeEvent) CloseHandle((HANDLE)m_wakeEvent);
         m_thread = 0; m_wakeEvent = 0;
     }
+#else
+    (void)m_thread;
+#endif
     if (m_cs) { DeleteCriticalSection((CRITICAL_SECTION*)m_cs); delete (CRITICAL_SECTION*)m_cs; m_cs = 0; }
     if (m_loadCs) { DeleteCriticalSection((CRITICAL_SECTION*)m_loadCs); delete (CRITICAL_SECTION*)m_loadCs; m_loadCs = 0; }
     if (m_textures) {
         for (int i = 0; i < m_numTextures; ++i) {
             if (m_textures[i].texture) {
+#if defined(FNAF_MACOS)
+                MacMetalReleaseTexture(m_textures[i].texture);
+#else
                 ((IDirect3DTexture9*)m_textures[i].texture)->Release();
+#endif
                 m_textures[i].texture = 0;
             }
         }
@@ -543,6 +581,13 @@ void PakLoader::UploadTexture(int idx, const u8* blob)
             tex->UnlockRect(0);
         }
     }
+#elif defined(FNAF_MACOS)
+    MacMetalContext* context = (MacMetalContext*)m_device;
+    t.texture = MacMetalCreateTexture(context, t.alignedWidth, t.alignedHeight,
+                                      t.format, blob, t.dataSize);
+    if (!t.texture)
+        printf("PakLoader: Metal upload failed for '%s' (%ux%u format %u, %u bytes)\n",
+               t.name, t.alignedWidth, t.alignedHeight, t.format, t.dataSize);
 #endif
     t.gpuReady = true;
 }
@@ -852,6 +897,12 @@ void PakLoader::EnsureSoundLoaded(int idx)
 
 bool PakLoader::LoadStreaming(const char* pakPath, void* device)
 {
+#if defined(FNAF_MACOS)
+    (void)pakPath;
+    (void)device;
+    printf("PakLoader: streaming is unavailable on the macOS FNAF1 target\n");
+    return false;
+#else
     if (!pakPath || !device) return false;
     Unload();
     m_device = device;
@@ -986,6 +1037,7 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
                             (LPTHREAD_START_ROUTINE)&PakLoader::PreloadThreadStatic,
                             this, 0, NULL);
     return true;
+#endif
 }
 
 // XDK worker: waits on the wake event (or 50 ms), drains the texture ring
@@ -993,12 +1045,20 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
 // thread would (serialized by m_loadCs).
 unsigned long PakLoader::PreloadThreadStatic(void* param)
 {
+#if defined(FNAF_MACOS)
+    (void)param;
+    return 0;
+#else
     ((PakLoader*)param)->PreloadThreadRun();
     return 0;
+#endif
 }
 
 void PakLoader::PreloadThreadRun()
 {
+#if defined(FNAF_MACOS)
+    return;
+#else
     while (!m_quit) {
 #if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
         WaitForSingleObject((HANDLE)m_wakeEvent, 50);
@@ -1035,6 +1095,7 @@ void PakLoader::PreloadThreadRun()
             EnsureSoundLoaded(idx);
         }
     }
+#endif
 }
 
 void PakLoader::PreloadAsync(const char* const* texNames, int count)
@@ -1063,8 +1124,11 @@ void PakLoader::PreloadAsync(const char* const* texNames, int count)
             if (strcmp(m_textures[i].name, texNames[n]) == 0) { EnsureTextureLoaded(i); break; }
         }
     }
-}
+#else
+    (void)texNames;
+    (void)count;
 #endif
+}
 
 // v2.78: bulk preload by table position — the room-sorted SL pak's asset
 // mapping ships per-frame index lists (sisterlocation::frameImages), so the
