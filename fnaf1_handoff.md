@@ -61,6 +61,7 @@ macOS keyboard mapping:
 | Left/right door | 1/2 (toggle) |
 | Confirm / Start | Space / Return (Return also confirms on the title) |
 | Back | Backspace |
+| Quit (skips the newspaper) | Escape |
 | Debug menu (diagnostics only) | Return + Backspace |
 
 Use the title menu and in-game progression for acceptance runs. The optional

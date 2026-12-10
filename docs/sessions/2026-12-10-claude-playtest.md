@@ -102,3 +102,21 @@ night 7), `FNAF_IDLE=1`, `FNAF_SCARE=freddy|bonnie|chica|foxy|powerout|golden|si
 `FNAF_KEYTEST=1`, `FNAF_MENU=continue|sixth|custom`, `FNAF_MENU_RETURN=1`,
 `FNAF_MINIMIZE=1`, `FNAF_FORCE_EGG=1`. Progress is written to the real
 save unless `CFFIXED_USER_HOME` points at a scratch folder.
+
+## Follow-up, v2.186
+
+Fixed the three open items above except mouse input: the title static is
+additive, "creepy start" is implemented, and Escape follows the original.
+
+| Check (hidden, scratch save) | Result |
+|---|---|
+| Title capture before and after | Freddy was not visible before; visible after |
+| `FNAF_FORCE_CREEPY_START=1` | face and eyes drawn, silent, title ambience back after 10 s |
+| `FNAF_ESC` = DISCLAIMER, MENU, PLAYING | app quit |
+| `FNAF_ESC` = NEWSPAPER; NIGHT_CARD | skipped to the night card; ignored |
+| Escape during creepy start | ignored |
+| `ctest` (Metal window test off) | 3/3 passed |
+| Installed `FNAF1.app`, hidden run | 605 textures and 52 sounds loaded from the bundle |
+
+The Xbox 360 side of these changes (the additive blend and creepy start) has
+not been compiled.

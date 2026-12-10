@@ -44,7 +44,7 @@ static void SetInitError(char* dst, size_t size, const char* message)
 
 static id<MTLRenderPipelineState> CreatePipeline(
     MacMetalContext* context, id<MTLLibrary> library,
-    NSString* fragmentName, NSError** error)
+    NSString* fragmentName, NSError** error, BOOL additive = NO)
 {
     id<MTLFunction> vertex = [library newFunctionWithName:@"sprite_vertex"];
     id<MTLFunction> fragment = [library newFunctionWithName:fragmentName];
@@ -70,7 +70,8 @@ static id<MTLRenderPipelineState> CreatePipeline(
     descriptor.colorAttachments[0].pixelFormat = context->layer.pixelFormat;
     descriptor.colorAttachments[0].blendingEnabled = YES;
     descriptor.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorSourceAlpha;
-    descriptor.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+    descriptor.colorAttachments[0].destinationRGBBlendFactor =
+        additive ? MTLBlendFactorOne : MTLBlendFactorOneMinusSourceAlpha;
     descriptor.colorAttachments[0].sourceAlphaBlendFactor = MTLBlendFactorOne;
     descriptor.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
     return [context->device newRenderPipelineStateWithDescriptor:descriptor error:error];
@@ -149,6 +150,7 @@ SpriteBatch::SpriteBatch()
     , m_ready(false)
     , m_capturing(false)
     , m_pointSampling(false)
+    , m_additive(false)
 {
     m_initError[0] = '\0';
     m_perspGeom.objW = 1324.0f;
@@ -195,6 +197,14 @@ bool SpriteBatch::Init(void* device)
     context->spritePipeline = CreatePipeline(context, library,
                                                @"sprite_fragment", &error);
     if (!context->spritePipeline) {
+        const char* message = error ? [[error localizedDescription] UTF8String] : 0;
+        SetInitError(m_initError, sizeof(m_initError), message);
+        Shutdown();
+        return false;
+    }
+    context->additivePipeline = CreatePipeline(context, library,
+                                                 @"sprite_fragment", &error, YES);
+    if (!context->additivePipeline) {
         const char* message = error ? [[error localizedDescription] UTF8String] : 0;
         SetInitError(m_initError, sizeof(m_initError), message);
         Shutdown();
@@ -389,6 +399,13 @@ void SpriteBatch::DrawPoint(void* tex, float x, float y, float w, float h,
     m_pointSampling = false;
 }
 
+void SpriteBatch::SetAdditive(bool on)
+{
+    if (on == m_additive) return;
+    Flush();
+    m_additive = on;
+}
+
 void SpriteBatch::DrawSolid(float x, float y, float w, float h, u32 argb)
 {
     Draw(m_whiteTex, x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f, argb);
@@ -552,7 +569,8 @@ void SpriteBatch::Flush()
     }
     id<MTLTexture> texture = m_currentTexture
         ? (__bridge id<MTLTexture>)m_currentTexture : context->whiteTexture;
-    [context->encoder setRenderPipelineState:context->spritePipeline];
+    [context->encoder setRenderPipelineState:m_additive
+        ? context->additivePipeline : context->spritePipeline];
     [context->encoder setVertexBuffer:vertices offset:0 atIndex:0];
     [context->encoder setFragmentTexture:texture atIndex:0];
     [context->encoder setFragmentSamplerState:m_pointSampling

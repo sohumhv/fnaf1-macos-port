@@ -23,6 +23,7 @@ struct MacMetalContext {
     __strong id<MTLSamplerState> linearSampler;
     __strong id<MTLSamplerState> pointSampler;
     __strong id<MTLRenderPipelineState> spritePipeline;
+    __strong id<MTLRenderPipelineState> additivePipeline;
     __strong id<MTLRenderPipelineState> perspectivePipeline;
     __strong id<MTLRenderPipelineState> deuteranomalyPipeline;
 };
