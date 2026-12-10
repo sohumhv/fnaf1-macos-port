@@ -92,6 +92,8 @@ public:
 
     // Static + GAME OVER
     void RenderGameOver();
+    // frame "creepy start": dark face, then the two eye glints
+    void RenderCreepyStart(bool eyes);
 
     // v2.46: Night 7 setup screen (frame "customize"): four AI counters
     // 0-20 with +/- arrows, START; levels[4] = freddy/bonnie/chica/foxy,
@@ -99,7 +101,7 @@ public:
     void RenderCustomize(const i32 levels[4], i32 sel);
 
     // Draw the fullscreen static overlay on top of anything
-    void DrawStaticOverlay(float alpha);
+    void DrawStaticOverlay(float alpha, bool additive = false);
 
     // Full-screen black fade overlay (0..1 opacity), for frame transitions.
     void DrawFade(float alpha);

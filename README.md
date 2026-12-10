@@ -1,5 +1,7 @@
 # FNAF Recomp — the classic FNAF series for Xbox 360
 
+> **On a Mac?** FNAF 1 also runs natively on Apple Silicon: see [README.macOS.md](README.macOS.md).
+
 > [!WARNING]
 > **Use a separate/offline Xbox 360 profile for this project.**
 > **This is an unofficial homebrew/clean-room reconstruction and recompilation project. Do not use Xbox Live with it.**
@@ -337,7 +339,8 @@ Application Support directory. Keyboard controls: WASD to look, J/L and I/K
 for the right stick, arrows for camera navigation, Q/E for lights, 1/2 for
 doors (press to close, press again to open), Space to raise the monitor or
 confirm, Backspace to go back, and Return for Start (it also confirms on the
-title). F and R are the pad's X and Y. Escape is not mapped.
+title). F and R are the pad's X and Y. Escape quits, as in the original. See
+[README.macOS.md](README.macOS.md) for installing it as an app.
 
 ## Controls (console scheme)
 

@@ -66,6 +66,10 @@ public:
                    float u0, float v0, float u1, float v1,
                    u32 color);
 
+    // Source-alpha additive blending (Clickteam ink effect 9) for the quads
+    // drawn until it is switched off again.
+    void SetAdditive(bool on);
+
     // v2.76: a texture-less SOLID rectangle in screen space (the colour is
     // used verbatim: the PS is tex2D(white) * colour = colour). The frame
     // fades (CFT's STDT/FADE) are black overlays that must not depend on
@@ -133,6 +137,7 @@ private:
     bool  m_ready;
     bool  m_capturing;
     bool  m_pointSampling;
+    bool  m_additive;
     char  m_initError[192];
 };
 

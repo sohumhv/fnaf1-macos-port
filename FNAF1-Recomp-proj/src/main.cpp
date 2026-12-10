@@ -53,6 +53,9 @@ static void Sleep(unsigned int ms) {
 #include "XdkCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
 #define PlatformSleepMs(ms) Sleep(ms)
 static bool g_appRunning = true;
+#if defined(FNAF_MACOS)
+static bool g_escapePressed = false;
+#endif
 
 using namespace fnaf;
 
@@ -422,6 +425,9 @@ static void PumpPlatformEvents() {
         if (event.type == SDL_EVENT_QUIT ||
             event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             g_appRunning = false;
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+            event.key.scancode == SDL_SCANCODE_ESCAPE)
+            g_escapePressed = true;
     }
 }
 #endif
@@ -1597,7 +1603,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.185 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.186 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1632,7 +1638,7 @@ int main(int argc, char* argv[]){
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.185 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.186 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
@@ -1836,6 +1842,9 @@ int main(int argc, char* argv[]){
     static const CameraId cameraSequence[]={CAM_1A,CAM_1B,CAM_1C,CAM_2A,CAM_2B,CAM_3,CAM_4A,CAM_4B,CAM_5,CAM_6,CAM_7};
     static const i32 cameraSequenceLen=11;
 
+    bool onTitle = false;
+    i32 creepyStartFrames = -1;   // >= 0 while frame "creepy start" shows
+
     while(g_appRunning){
 #if defined(FNAF_MACOS)
         PumpPlatformEvents();
@@ -1845,6 +1854,13 @@ int main(int argc, char* argv[]){
 #if defined(FNAF_MACOS)
         MacPlaytestInput(gi, state, game, g_custLevels, g_custSel);
         if (!MacPlaytestObserve(state, game)) break;
+        // Escape, as in the original: the newspaper skips to the night card;
+        // the night card and "creepy start" ignore it; elsewhere it quits.
+        if (g_escapePressed) {
+            g_escapePressed = false;
+            if (state == GAME_STATE_INTRO_AD) gi.cameraToggle = true;
+            else if (state != GAME_STATE_NIGHT_START && creepyStartFrames < 0) break;
+        }
         // playtest: FNAF_SCARE forces one scare 3 s into the night
         if (MacPlaytestActive() && state == GAME_STATE_PLAYING &&
             game.GetTimer().GetTickCounter() == 180) {
@@ -2064,6 +2080,23 @@ int main(int argc, char* argv[]){
             g_menuAmb = true;
         }
         if (state != GAME_STATE_MENU) g_menuAmb = false;
+
+        // title group 62: each arrival at the title rolls 1/1000 for the
+        // "creepy start" frame (silent, 10 s, eyes at 9.5 s, back to title)
+        if (state != GAME_STATE_MENU) {
+            onTitle = false;
+            creepyStartFrames = -1;
+        } else if (!onTitle) {
+            onTitle = true;
+            bool roll = (rand() % 1000) == 0;
+#if defined(FNAF_MACOS)
+            static bool forced = false;
+            if (!forced && MacPlaytestActive() &&
+                MacPlaytestFlag("FNAF_FORCE_CREEPY_START"))
+                roll = forced = true;
+#endif
+            if (roll) { creepyStartFrames = 0; g_audio.StopAll(); }
+        }
 
         // v2.15: 1:1 with the original — the "what day" night-number card plays
         // blip3 exactly when it appears (frame "what day", group 2: start of
@@ -2296,6 +2329,19 @@ int main(int argc, char* argv[]){
 
 
         // ---------------- TITLE MENU ----------------
+        if(state==GAME_STATE_MENU && creepyStartFrames >= 0){
+            if(FrameBegin(D3DCOLOR_XRGB(0,0,0))){
+                g_render.RenderCreepyStart(creepyStartFrames >= 570);
+                DrawFadeOverlay();
+                FrameEnd();
+            }
+            if(++creepyStartFrames >= 600){
+                creepyStartFrames = -1;
+                g_menuAmb = false;   // the title restarts its ambience
+            }
+            Sleep(16); continue;
+        }
+
         if(state==GAME_STATE_MENU){
             if(menuFrameCounter < 30){ menuFrameCounter++; }
             // the save wipe lives ONLY on the X hold (v2.54)

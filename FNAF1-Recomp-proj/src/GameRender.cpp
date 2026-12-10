@@ -626,7 +626,7 @@ void GameRender::StaticFrame(char out[32]) {
     Snprintf(out, 32, "img_%d", STATIC_FRAMES[m_static.Frame()]);
 }
 
-void GameRender::DrawStaticOverlay(float alpha) {
+void GameRender::DrawStaticOverlay(float alpha, bool additive) {
     if (!m_batch) return;
     u32 a = (u32)(alpha * 255.0f);
     u32 color = (a << 24) | 0xFFFFFF;
@@ -639,7 +639,18 @@ void GameRender::DrawStaticOverlay(float alpha) {
     if (!t || !t->texture || !m_batch) return;
     const f32 u1 = t->alignedWidth  ? (f32)t->origWidth  / (f32)t->alignedWidth  : 1.0f;
     const f32 v1 = t->alignedHeight ? (f32)t->origHeight / (f32)t->alignedHeight : 1.0f;
+    m_batch->SetAdditive(additive);
     m_batch->DrawPoint(t->texture, 0.0f, 0.0f, SCREEN_W, SCREEN_H, 0.0f, 0.0f, u1, v1, color);
+    m_batch->SetAdditive(false);
+}
+
+void GameRender::RenderCreepyStart(bool eyes) {
+    if (!m_batch) return;
+    DrawFrame(IMG_CREEPY_FACE, 0.0f, 0.0f, SCREEN_W, SCREEN_H, 0xFFFFFFFF);
+    if (eyes) {
+        DrawInstance(IMG_CREEPY_TWINKLE, 510.0f, 192.0f, 0xFFFFFFFF, false);
+        DrawInstance(IMG_CREEPY_TWINKLE, 804.0f, 196.0f, 0xFFFFFFFF, false);
+    }
 }
 
 // Full-screen black fade overlay for frame-to-frame transitions. Reuses the
@@ -812,7 +823,7 @@ void GameRender::RenderTitle(const MenuSystem& menu, bool hasSave, i32 stars) {
     // retired with it — 1:1 per dump).
     const unsigned sw = static_cast<unsigned>(m_time / 0.09f);
     const int sCoeff = 50 + (int)(TitleWinHash(sw) % 100u);
-    DrawStaticOverlay((255 - sCoeff) / 255.0f);
+    DrawStaticOverlay((255 - sCoeff) / 255.0f, true);   // ink effect 9 (add)
 
     // v2.46: the subtle band that rolls down the title screen — the
     // "blip flash 2" object (img_430 is a black frame with one white

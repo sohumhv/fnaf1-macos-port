@@ -234,6 +234,7 @@ SpriteBatch::SpriteBatch()
     , m_ready(false)
     , m_capturing(false)
     , m_pointSampling(false)
+    , m_additive(false)
 {
     m_initError[0] = '\0';
     // FNAF1's serialized office object: 1324x754 at (-22,-22) over 1280x720
@@ -617,12 +618,20 @@ void SpriteBatch::DrawPoint(void* tex, float x, float y, float w, float h,
     dev->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
 }
 
+void SpriteBatch::SetAdditive(bool on)
+{
+    if (on == m_additive) return;
+    Flush();
+    m_additive = on;
+}
+
 void SpriteBatch::SetupRenderState()
 {
     D3DDeviceX* dev = (D3DDeviceX*)m_device;
     dev->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
     dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-    dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    dev->SetRenderState(D3DRS_DESTBLEND,
+                        m_additive ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
     dev->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
     dev->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
     dev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);

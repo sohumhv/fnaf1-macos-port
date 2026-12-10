@@ -3,6 +3,17 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.186 — title screen, creepy start, Escape; macOS app
+
+- Title static is drawn additively (ink effect 9), so the Freddy behind it
+  shows through (all platforms).
+- "Creepy start" (frame 14): each arrival at the title has a 1/1000 chance of
+  the silent face, eyes at 9.5 s, back to the title at 10 s (all platforms).
+- macOS: Escape quits as in the original, and skips the newspaper.
+- `tools/make_macos_app.sh` installs the build and your pack as `FNAF1.app`;
+  see `README.macOS.md`.
+- Playtest: `FNAF_ESC=<state>`, `FNAF_FORCE_CREEPY_START=1`.
+
 ## v2.185 — original behaviour: random seed, creepy end, title rows, static
 
 - Both random generators are seeded from the clock at start-up (`FNAF_SEED`

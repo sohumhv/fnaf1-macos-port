@@ -222,6 +222,17 @@ void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
     if (state != last) { frame = 0; last = state; }
     ++frame;
     if (MacPlaytestFlag("FNAF_KEYTEST")) { RunKeyTest(real, frame); return; }
+    // FNAF_ESC=<state name>: press Escape 2.5 s into that state
+    const char* esc = std::getenv("FNAF_ESC");
+    if (esc && frame == 150 && !std::strcmp(esc, StateName(state))) {
+        SDL_Event event;
+        SDL_zero(event);
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.scancode = SDL_SCANCODE_ESCAPE;
+        event.key.down = true;
+        SDL_PushEvent(&event);
+        std::printf("[pt] escape sent in %s\n", esc);
+    }
 
     if (state == fnaf::GAME_STATE_DISCLAIMER) {
         input.cameraToggle = frame == 90;
@@ -236,6 +247,7 @@ void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
         input.cameraDown = frame >= 120 && frame % 10 == 0 &&
                            (frame - 120) / 10 < downs;
         if (frame == 175) Capture("title");
+        if (frame == 590) Capture("title_late");
         if (MacPlaytestFlag("FNAF_MENU_RETURN")) input.pause = frame == 180;
         else input.cameraToggle = frame == 180;
     } else if (state == fnaf::GAME_STATE_CUSTOMIZE) {
