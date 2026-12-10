@@ -497,6 +497,23 @@ void GameRender::SetLookDir(f32 dir) {
     m_lookDir = dir;
 }
 
+void GameRender::AddPan(f32 px) {
+    m_panX += px;
+    if (m_panX < 0.0f)          m_panX = 0.0f;
+    if (m_panX > OFFICE_PAN_MAX) m_panX = OFFICE_PAN_MAX;
+}
+
+// the same mapping as the panorama shader, which samples the scene at this
+// point for the pixel (x,y)
+void GameRender::ScreenToOffice(f32 x, f32 y, f32& sceneX, f32& sceneY) const {
+    const f32 edge = 1.0f - g_perspZoom / kOfficePersp.objH;
+    const f32 a = (x - kOfficePersp.orgX) / kOfficePersp.objW - 0.5f;
+    f32 scale = 1.0f + (edge - 1.0f) * g_perspCurve * a * a;
+    if (scale < 0.02f) scale = 0.02f;
+    sceneX = x + m_panX;
+    sceneY = (y - g_perspCenterY) * scale + g_perspCenterY;
+}
+
 void GameRender::Tick(f32 dt) {
     m_time += dt;
     // v2.142: Active 3's alterable[5] = Random(30)+1, re-rolled every 1.00 s

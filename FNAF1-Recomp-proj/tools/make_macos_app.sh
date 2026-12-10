@@ -35,7 +35,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>local.fnaf1recomp</string>
     <key>CFBundleName</key><string>FNAF1</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>2.186</string>
+    <key>CFBundleShortVersionString</key><string>2.187</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>

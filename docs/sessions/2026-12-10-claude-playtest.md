@@ -120,3 +120,12 @@ additive, "creepy start" is implemented, and Escape follows the original.
 
 The Xbox 360 side of these changes (the additive blend and creepy start) has
 not been compiled.
+
+## Follow-up, v2.187: mouse
+
+Checked hidden with posted mouse events (`FNAF_MOUSE`) on a scratch save: title
+hover and click, newspaper skip, both doors and lights on and off, monitor up
+and down from the bar, camera choice on the map, hover pan to the right, and
+Custom Night arrows and READY (night 7 started). The mute call click and the
+nose were checked only by the unit test of their areas, and nobody has used a
+real mouse yet.

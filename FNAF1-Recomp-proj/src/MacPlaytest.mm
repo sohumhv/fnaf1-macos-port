@@ -210,6 +210,45 @@ bool MacPlaytestCustomLevels(fnaf::i32 levels[4])
     return true;
 }
 
+// FNAF_MOUSE="STATE:frame:move|click|shot:x:y;..." posts mouse events (x/y in
+// 1280x720) at that frame of that state.
+static void RunMouseScript(const char* state, int frame)
+{
+    const char* script = std::getenv("FNAF_MOUSE");
+    while (script && *script) {
+        char name[32], action[8];
+        int at = 0, x = 0, y = 0;
+        if (std::sscanf(script, "%31[^:]:%d:%7[^:]:%d:%d", name, &at, action, &x, &y) != 5)
+            break;
+        if (at == frame && !std::strcmp(name, state)) {
+            int count = 0, w = 1280, h = 720;
+            SDL_Window** windows = SDL_GetWindows(&count);
+            if (windows && count) SDL_GetWindowSize(windows[0], &w, &h);
+            SDL_free(windows);
+            SDL_Event event;
+            SDL_zero(event);
+            if (!std::strcmp(action, "move")) {
+                event.type = SDL_EVENT_MOUSE_MOTION;
+                event.motion.x = x * w / 1280.0f;
+                event.motion.y = y * h / 720.0f;
+                SDL_PushEvent(&event);
+            } else if (!std::strcmp(action, "click")) {
+                event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+                event.button.button = SDL_BUTTON_LEFT;
+                event.button.down = true;
+                event.button.x = x * w / 1280.0f;
+                event.button.y = y * h / 720.0f;
+                SDL_PushEvent(&event);
+            } else {
+                Capture(name);
+            }
+            std::printf("[pt] mouse %s %d %d in %s frame %d\n", action, x, y, state, frame);
+        }
+        script = std::strchr(script, ';');
+        if (script) ++script;
+    }
+}
+
 void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
                       const fnaf::Game& game, const fnaf::i32* custLevels,
                       fnaf::i32 custSel)
@@ -222,6 +261,7 @@ void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
     if (state != last) { frame = 0; last = state; }
     ++frame;
     if (MacPlaytestFlag("FNAF_KEYTEST")) { RunKeyTest(real, frame); return; }
+    RunMouseScript(StateName(state), frame);
     // FNAF_ESC=<state name>: press Escape 2.5 s into that state
     const char* esc = std::getenv("FNAF_ESC");
     if (esc && frame == 150 && !std::strcmp(esc, StateName(state))) {
@@ -311,6 +351,21 @@ bool MacPlaytestObserve(fnaf::GameState state, const fnaf::Game& game)
     static double meterAt = 0.0;
 
     const long long ticks = (long long)game.GetTimer().GetTickCounter();
+    if (std::getenv("FNAF_MOUSE") && state == fnaf::GAME_STATE_PLAYING) {
+        static int shown = -1;
+        const int now = (game.GetCameras().IsMonitorUp() ? 1 : 0) |
+            (game.GetDoors().IsDoorClosed(fnaf::DOOR_LEFT) ? 2 : 0) |
+            (game.GetDoors().IsDoorClosed(fnaf::DOOR_RIGHT) ? 4 : 0) |
+            (game.GetDoors().IsLightOn(fnaf::DOOR_LEFT) ? 8 : 0) |
+            (game.GetDoors().IsLightOn(fnaf::DOOR_RIGHT) ? 16 : 0) |
+            ((int)game.GetCameras().GetCurrentCamera() << 5);
+        if (now != shown) {
+            shown = now;
+            std::printf("[pt] t=%lld monitor=%d cam=%d doorL=%d doorR=%d lightL=%d lightR=%d\n",
+                        ticks, now & 1, now >> 5, (now >> 1) & 1, (now >> 2) & 1,
+                        (now >> 3) & 1, (now >> 4) & 1);
+        }
+    }
     if (state != last) {
         std::printf("[pt] %8.2f state %s -> %s night=%d ticks=%lld\n", Seconds(),
                     StateName(last), StateName(state), (int)game.GetCurrentNight(), ticks);

@@ -62,8 +62,13 @@ Progress is saved under `~/Library/Application Support/FNAFRecomp`.
 
 ## Controls
 
-The port is played with a keyboard or an SDL-compatible gamepad. The mouse does
-nothing.
+The port is played with the mouse, as the original is, or with a keyboard or an
+SDL-compatible gamepad.
+
+**Mouse:** move toward the left or right edge to look around; click the DOOR and
+LIGHT buttons; move down onto the bar at the bottom to raise or lower the
+monitor; click a camera on the map or the MUTE CALL button. Menus and the Custom
+Night arrows are clickable, and a click skips the warning and the newspaper.
 
 | Action | Key | Gamepad |
 |---|---|---|
@@ -79,7 +84,6 @@ nothing.
 
 ## Known issues
 
-- No mouse support; the original is mouse driven.
 - Camera static may be brighter than the original's.
 - The white flash on a camera switch is at 50%, a setting of this project. The
   original draws it at 100%.
