@@ -18,7 +18,7 @@ an Xbox 360 project; see [README.md](README.md). Only FNAF 1 runs on macOS.
 - Xcode command line tools, and `brew install cmake sdl3`
 - Python 3 with `numpy` and `Pillow`, for the pack repair step
 - [CTFAK-CPP](https://github.com/Sergey004/ctfak-cpp), to read your copy of
-  the game (see its README for how to build it)
+  the game (see its README for how to build it; tested with commit `ddeb8d1`)
 
 ## 1. Make the asset pack
 
