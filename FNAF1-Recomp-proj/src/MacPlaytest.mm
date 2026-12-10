@@ -248,7 +248,7 @@ void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
     } else if (state == fnaf::GAME_STATE_PLAYING &&
                MacPlaytestFlag("FNAF_HOLD_CAM")) {
         // raise the monitor and stay on Pirate Cove
-        input.cameraToggle = frame == 60;
+        input.cameraToggle = frame == 60 || frame == 180;
         input.cameraDown = frame == 120 || frame == 140;
     } else if (state == fnaf::GAME_STATE_PLAYING &&
                !MacPlaytestFlag("FNAF_IDLE")) {
@@ -286,7 +286,7 @@ bool MacPlaytestObserve(fnaf::GameState state, const fnaf::Game& game)
     // FNAF_MINIMIZE=1: minimize the window as the night starts.
     static int playingFrames = 0;
     if (state == fnaf::GAME_STATE_PLAYING && ++playingFrames == 60 &&
-        MacPlaytestFlag("FNAF_MINIMIZE")) {
+        MacPlaytestFlag("FNAF_MINIMIZE") && MacPlaytestFlag("FNAF_VISIBLE")) {
         int count = 0;
         SDL_Window** windows = SDL_GetWindows(&count);
         if (windows && count) SDL_MinimizeWindow(windows[0]);

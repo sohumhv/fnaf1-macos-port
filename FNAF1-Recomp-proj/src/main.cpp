@@ -202,12 +202,19 @@ static void ShowFatalError(const char* titleA, const char* textA) {
 
 static bool InitD3D() {
 #if defined(FNAF_MACOS)
+    // A playtest stays hidden and in the background, so it never takes the
+    // screen or keyboard from the person at the Mac (FNAF_VISIBLE=1 shows it).
+    const bool hidden = MacPlaytestFlag("FNAF_PLAYTEST") &&
+                        !MacPlaytestFlag("FNAF_VISIBLE");
+    if (hidden) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
         ShowFatalError("SDL init failed", SDL_GetError());
         return false;
     }
     g_window = SDL_CreateWindow("Five Nights at Freddy's 1",
-                                SCREEN_W, SCREEN_H, SDL_WINDOW_METAL);
+                                SCREEN_W, SCREEN_H,
+                                SDL_WINDOW_METAL |
+                                    (hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!g_window) {
         ShowFatalError("Window creation failed", SDL_GetError());
         return false;

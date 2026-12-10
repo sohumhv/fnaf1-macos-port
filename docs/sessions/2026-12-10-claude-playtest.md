@@ -65,8 +65,10 @@ F is X, R is Y. Left+Right Ctrl together open the tuner (one alone does
 nothing; the pair was not tested). Escape is not mapped, while the original
 quits on Escape.
 
-Camera static: the strength now follows the event data. It was not measured
-against the original on a held camera. The white flash on a camera switch
+Camera static: the strength now follows the event data. Held on Pirate Cove,
+the feed measures mean luma 19.5 and p95 55, against 11.9 and 34 noted in
+`OVERLAY_MAP.md` for an original screenshot. The crop may differ, so this was
+not tuned further. The white flash on a camera switch
 defaults to 50% in the port's settings, while the game draws it at 100%.
 
 ## Open, not changed
@@ -84,6 +86,10 @@ defaults to 50% in the port's settings, while the game draws it at 100%.
 - The Xbox 360 build, which is out of scope for the macOS port.
 
 ## Repeat a run
+
+Playtest runs are hidden: no window, no Dock icon, and the app in front keeps
+focus. Sound still plays unless `SDL_AUDIO_DRIVER=dummy`. `FNAF_VISIBLE=1`
+shows the window (`FNAF_KEYTEST` and `FNAF_MINIMIZE` need it).
 
 ```sh
 cd <build dir>

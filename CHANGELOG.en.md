@@ -17,6 +17,8 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   in place of the fixed 0.48 chosen in v2.46.
 - Playtest: `FNAF_KEYTEST=1`, `FNAF_MENU`, `FNAF_MENU_RETURN`, `FNAF_MINIMIZE`,
   `FNAF_FORCE_EGG`.
+- Playtest runs are hidden and stay in the background (`FNAF_VISIBLE=1` shows
+  the window).
 
 ## v2.184 — macOS stability, clock and asset fixes; unattended playtest
 
