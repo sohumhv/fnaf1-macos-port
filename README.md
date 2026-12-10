@@ -335,7 +335,9 @@ ctest --test-dir /tmp/fnaf-macos-build --output-on-failure
 The macOS build stores progress and achievements locally in the user's
 Application Support directory. Keyboard controls: WASD to look, J/L and I/K
 for the right stick, arrows for camera navigation, Q/E for lights, 1/2 for
-doors, Space to confirm, Backspace to go back, and Return for Start.
+doors (press to close, press again to open), Space to raise the monitor or
+confirm, Backspace to go back, and Return for Start (it also confirms on the
+title). F and R are the pad's X and Y. Escape is not mapped.
 
 ## Controls (console scheme)
 

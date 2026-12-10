@@ -135,6 +135,12 @@ void PostKey(const TestKey& key, bool down)
     [NSApp postEvent:event atStart:NO];
 }
 
+void Note(char* seen, size_t size, bool on, const char* what)
+{
+    if (on && !std::strstr(seen, what))
+        std::strncat(seen, what, size - std::strlen(seen) - 1);
+}
+
 void RunKeyTest(const fnaf::GameInput& in, int frame)
 {
     const int count = (int)(sizeof(kKeys) / sizeof(kKeys[0]));
@@ -145,31 +151,22 @@ void RunKeyTest(const fnaf::GameInput& in, int frame)
     if (frame < first) return;
     if (index >= count) { g_keyTestDone = true; return; }
     static char seen[256];
-    // key events only reach a focused window, and the person at the Mac may
-    // take focus back at any time: ask for it before every key
-    if (phase == 0) {
-        seen[0] = 0;
-        [NSApp activateIgnoringOtherApps:YES];
-        [[[NSApp windows] firstObject] makeKeyAndOrderFront:nil];
-    }
+    // Key events only reach a focused window. The test never takes focus
+    // itself: click the game window, or lines read "window not focused".
+    if (phase == 0) seen[0] = 0;
     if (phase == 4) PostKey(kKeys[index], true);
-    auto note = [&](bool on, const char* what) {
-        if (on && !std::strstr(seen, what)) {
-            std::strncat(seen, what, sizeof(seen) - std::strlen(seen) - 1);
-        }
-    };
-    note(in.lookDir < -0.5f, " lookLeft");   note(in.lookDir > 0.5f, " lookRight");
-    note(in.lookDirY < -0.5f, " lookDown");  note(in.lookDirY > 0.5f, " lookUp");
-    note(in.aimX < -0.5f, " aimLeft");       note(in.aimX > 0.5f, " aimRight");
-    note(in.aimY < -0.5f, " aimDown");       note(in.aimY > 0.5f, " aimUp");
-    note(in.cameraUp, " camUp");             note(in.cameraDown, " camDown");
-    note(in.cameraLeft, " camLeft");         note(in.cameraRight, " camRight");
-    note(in.cameraToggle, " monitor/confirm"); note(in.back, " back");
-    note(in.pause, " start");                note(in.xHeld, " X");
-    note(in.yToggle, " Y");
-    note(in.leftLightToggle, " leftLight");  note(in.rightLightToggle, " rightLight");
-    note(in.leftDoorToggle, " leftDoor");    note(in.rightDoorToggle, " rightDoor");
-    note(in.tunerToggle, " tuner");
+    Note(seen, sizeof(seen), in.lookDir < -0.5f, " lookLeft");   Note(seen, sizeof(seen), in.lookDir > 0.5f, " lookRight");
+    Note(seen, sizeof(seen), in.lookDirY < -0.5f, " lookDown");  Note(seen, sizeof(seen), in.lookDirY > 0.5f, " lookUp");
+    Note(seen, sizeof(seen), in.aimX < -0.5f, " aimLeft");       Note(seen, sizeof(seen), in.aimX > 0.5f, " aimRight");
+    Note(seen, sizeof(seen), in.aimY < -0.5f, " aimDown");       Note(seen, sizeof(seen), in.aimY > 0.5f, " aimUp");
+    Note(seen, sizeof(seen), in.cameraUp, " camUp");             Note(seen, sizeof(seen), in.cameraDown, " camDown");
+    Note(seen, sizeof(seen), in.cameraLeft, " camLeft");         Note(seen, sizeof(seen), in.cameraRight, " camRight");
+    Note(seen, sizeof(seen), in.cameraToggle, " monitor/confirm"); Note(seen, sizeof(seen), in.back, " back");
+    Note(seen, sizeof(seen), in.pause, " start");                Note(seen, sizeof(seen), in.xHeld, " X");
+    Note(seen, sizeof(seen), in.yToggle, " Y");
+    Note(seen, sizeof(seen), in.leftLightToggle, " leftLight");  Note(seen, sizeof(seen), in.rightLightToggle, " rightLight");
+    Note(seen, sizeof(seen), in.leftDoorToggle, " leftDoor");    Note(seen, sizeof(seen), in.rightDoorToggle, " rightDoor");
+    Note(seen, sizeof(seen), in.tunerToggle, " tuner");
     if (phase == 9) PostKey(kKeys[index], false);
     if (phase == step - 1)
         std::printf("[pt] key %-10s ->%s%s\n", kKeys[index].name,
@@ -249,6 +246,11 @@ void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
         else if (std::memcmp(want, custLevels, sizeof(want))) input.cameraDown = true;
         else input.cameraToggle = true;
     } else if (state == fnaf::GAME_STATE_PLAYING &&
+               MacPlaytestFlag("FNAF_HOLD_CAM")) {
+        // raise the monitor and stay on Pirate Cove
+        input.cameraToggle = frame == 60;
+        input.cameraDown = frame == 120 || frame == 140;
+    } else if (state == fnaf::GAME_STATE_PLAYING &&
                !MacPlaytestFlag("FNAF_IDLE")) {
         // A 12 s tour of every control.
         const int t = frame % 720;
@@ -322,6 +324,18 @@ bool MacPlaytestObserve(fnaf::GameState state, const fnaf::Game& game)
             fast = true;
             std::printf("[pt] %8.2f timescale %.1fx from ticks=%lld\n", Seconds(),
                         MacPlaytestTimescale(game), ticks);
+        }
+    }
+
+    // FNAF_LOG_MOVES=1: every room change, to compare random sequences
+    if (state == fnaf::GAME_STATE_PLAYING && MacPlaytestFlag("FNAF_LOG_MOVES")) {
+        static int room[fnaf::ANIM_COUNT] = { -1, -1, -1, -1 };
+        for (int i = 0; i < fnaf::ANIM_COUNT; ++i) {
+            const int now = (int)game.GetAI().GetAnimatronic((fnaf::AnimatronicId)i).currentRoom;
+            if (now != room[i]) {
+                std::printf("[pt] move a=%d room=%d ticks=%lld\n", i, now, ticks);
+                room[i] = now;
+            }
         }
     }
 

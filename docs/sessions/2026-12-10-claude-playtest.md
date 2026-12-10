@@ -47,8 +47,8 @@ RNG overflows, one negative shift), now fixed.
 
 | Check | Result |
 |---|---|
-| Random seed | `FNAF_SEED=5` twice: same death on the same tick. Unseeded runs differ |
-| Clock, 1x, window minimized, night 1 | 1 AM 90.6 s and 2 AM 179.6 s after the night began; 60.0 fps |
+| Random seed (custom night 8/8/8/8, first 2300 ticks of room moves) | `FNAF_SEED=5` twice: identical moves. Three unseeded runs: three different sequences |
+| Clock, 1x, window minimized, night 1 | 1 AM 90.6 s and 2 AM 179.6 s after the night began; 60.0 fps apart from about 0.6 s lost while the window minimized (the clock still counts frames) |
 | Golden Freddy, 1987, 1/10000 roll (forced) | image 548, XSCREAM2, app closed with exit 0, ASan/UBSan quiet |
 | New Game through night 5, from the title | each 6 AM led to the next night; night 5 wrote `beatgame=1`, `level=6` |
 | Continue with `level=3`; with `level=6` | started night 3; started night 5 |
@@ -64,6 +64,10 @@ Return Start (confirms on the title), Backspace back, Q/E lights, 1/2 doors,
 F is X, R is Y. Left+Right Ctrl together open the tuner (one alone does
 nothing; the pair was not tested). Escape is not mapped, while the original
 quits on Escape.
+
+Camera static: the strength now follows the event data. It was not measured
+against the original on a held camera. The white flash on a camera switch
+defaults to 50% in the port's settings, while the game draws it at 100%.
 
 ## Open, not changed
 

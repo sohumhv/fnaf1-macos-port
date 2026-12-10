@@ -58,8 +58,8 @@ macOS keyboard mapping:
 | Camera monitor up/down | Space |
 | Navigate cameras | Arrow keys |
 | Left/right door light | Q/E |
-| Left/right door | 1/2 (hold to close) |
-| Confirm / Start | Space / Return |
+| Left/right door | 1/2 (toggle) |
+| Confirm / Start | Space / Return (Return also confirms on the title) |
 | Back | Backspace |
 | Debug menu (diagnostics only) | Return + Backspace |
 
