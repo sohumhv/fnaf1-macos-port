@@ -110,8 +110,11 @@ add_executable(fnaf_macos
     src/AppRegistryMac.cpp
     src/DebugConsole.cpp
     src/RoLMac.cpp
+    src/MacPlaytest.mm
     src/main.cpp
 )
+set_source_files_properties(src/MacPlaytest.mm PROPERTIES
+    COMPILE_OPTIONS "-fobjc-arc")
 target_include_directories(fnaf_macos PRIVATE include)
 target_compile_definitions(fnaf_macos PRIVATE FNAF_MACOS FNAF_LIVE_SAFE)
 target_compile_options(fnaf_macos PRIVATE -Wall -Wextra)

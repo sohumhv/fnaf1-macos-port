@@ -3,6 +3,28 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.184 — macOS stability, clock and asset fixes; unattended playtest
+
+- Stray white pixels: CTFAK-CPP's "Recomp Pack" DXT encoder writes some
+  blocks with wrong colours. `tools/repair_pak.py` finds them against the
+  image dump and re-encodes them (3,992 blocks in 161 FNAF1 textures).
+- Clock: the macOS loop added `Sleep(16)` on top of each frame's work and ran
+  about 7% slow. It now paces to 60 Hz from a deadline, drains an autorelease
+  pool every frame and opts out of App Nap.
+- The app no longer quits itself after 36,000 ticks (10 minutes) on macOS.
+- 6 AM on nights 5-7 jumped to the title after 5 s and never saved
+  `beatgame`, `beat6` or `beat7`, so Night 6 did not unlock (all platforms).
+- Night 4: Freddy now starts at 1 or 2 (`1 + Random(2)`), not 2 or 3.
+- `dev.ini` is read from beside the macOS executable; `god=1` now reaches the
+  game, and god mode also stops the Golden Freddy kill.
+- Text (achievement toasts, DEV menu, debug console) was drawn upside down:
+  the font atlas was flipped while decoding.
+- Removed undefined behaviour found by UBSan (RNG overflow, a negative shift).
+- Fixed a missing brace that sent the nose-honk rumble every frame.
+- Added an opt-in playtest (`FNAF_PLAYTEST=1`): scripted controls, a night
+  timescale after the first minute, forced scares, frame captures and an
+  audio output meter.
+
 ## v2.183 — Claude handoff and interactive playtest plan
 
 - Added repository instructions and a session handoff covering the verified

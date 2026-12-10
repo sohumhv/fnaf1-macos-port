@@ -381,6 +381,16 @@ SL ~1.5 ГБ, жадная загрузка туда не влезает (512 М
 на жадном `Load()`. Игры идут **с HDD**, поэтому DVD-стек XDK (XFileCache,
 ReadFileScatter, physical sort keys) не применим.
 
+### Исправление повреждённых блоков текстур
+
+Инструмент упаковки записывает часть DXT-блоков с неверными цветами (лишние
+белые пиксели). Выгрузите изображения через «Image Dumper» из CTFAK-CPP и
+исправьте пак на месте:
+
+```sh
+python3 FNAF1-Recomp-proj/tools/repair_pak.py /path/to/fnaf1.pak "/path/to/output/Five Nights at Freddys/Images"
+```
+
 ## Сохранения
 
 - Файл — оригинальный **`freddy`** без расширения (INI: `[freddy]`,

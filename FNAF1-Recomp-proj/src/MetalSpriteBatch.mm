@@ -520,8 +520,10 @@ void SpriteBatch::Present()
         context->encoder = nil;
     }
     if (context->commandBuffer && context->drawable) {
+        const bool capture = MacMetalEncodeCapture(context);
         [context->commandBuffer presentDrawable:context->drawable];
         [context->commandBuffer commit];
+        if (capture) MacMetalFinishCapture(context);
     }
     context->commandBuffer = nil;
     context->drawable = nil;

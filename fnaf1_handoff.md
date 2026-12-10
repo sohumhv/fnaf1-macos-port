@@ -19,10 +19,9 @@ that it loaded 605 textures and 52 sounds, initialized SDL3 audio and Metal,
 presented a frame, and continued through the game loop. Four CTests and
 `git diff --check` passed at the time of handoff.
 
-**Not yet verified:** interactive menu navigation, complete nights, actual
-keyboard/gamepad play, animatronic behavior in a live run, night progression,
-custom-night input, and winning/losing the 20/20/20/20 challenge. Do not report
-the port as playable until those have been exercised and their results recorded.
+**2026-12-10:** scripted playtests of nights 1-7, 20/20/20/20 and every
+jumpscare are recorded in `docs/sessions/2026-12-10-claude-playtest.md`,
+including what is still unverified (human play, tearing, sound by ear).
 
 ## Continue without damaging existing work
 

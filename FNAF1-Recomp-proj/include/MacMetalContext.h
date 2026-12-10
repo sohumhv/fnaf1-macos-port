@@ -40,5 +40,12 @@ void* MacMetalCreateTextureFromPng(MacMetalContext* context,
                                    const unsigned char* pngBytes,
                                    unsigned int pngSize);
 void MacMetalReleaseTexture(void* texture);
+// Writes the next presented frame to a PNG (playtest evidence).
+void MacMetalRequestCapture(const char* path);
+// Called by Present() before commit; returns true if it queued a readback.
+#ifdef __OBJC__
+bool MacMetalEncodeCapture(MacMetalContext* context);
+void MacMetalFinishCapture(MacMetalContext* context);
+#endif
 
 #endif

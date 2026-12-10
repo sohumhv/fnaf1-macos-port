@@ -391,7 +391,7 @@ void PakLoader::NormalizeSounds() {
             u8* out = new (std::nothrow) u8[n * 2];
             if (!out) { s.format = 1; continue; }
             for (u32 k = 0; k < n; ++k) {
-                const int v = ((int)s.data[k] - 128) << 8;
+                const int v = ((int)s.data[k] - 128) * 256;
                 out[k * 2 + 0] = (u8)(v & 0xFF);
                 out[k * 2 + 1] = (u8)((v >> 8) & 0xFF);
             }
@@ -779,7 +779,7 @@ void PakLoader::NormalizeOne(int idx)
         u8* out = new (std::nothrow) u8[n * 2];
         if (!out) { s.format = 1; return; }
         for (u32 k = 0; k < n; ++k) {
-            const int v = ((int)s.data[k] - 128) << 8;
+            const int v = ((int)s.data[k] - 128) * 256;
             out[k * 2 + 0] = (u8)(v & 0xFF);
             out[k * 2 + 1] = (u8)((v >> 8) & 0xFF);
         }

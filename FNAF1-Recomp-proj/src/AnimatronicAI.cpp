@@ -127,7 +127,8 @@ void AnimatronicAI::SetActive(AnimatronicId id, bool active) {
 // ============================================================
 
 i32 AnimatronicAI::RandomRange(i32 min, i32 max) {
-    m_rngState = m_rngState * 1664525 + 1013904223;
+    // unsigned arithmetic: the signed version overflowed (undefined)
+    m_rngState = static_cast<i32>(static_cast<u32>(m_rngState) * 1664525u + 1013904223u);
     u32 val = static_cast<u32>(m_rngState);
     i32 range = max - min + 1;
     if (range <= 0) return min;

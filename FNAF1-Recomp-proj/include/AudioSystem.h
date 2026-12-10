@@ -164,6 +164,9 @@ public:
     void StopAll();
 
     bool IsPlaying(const char* sndName) const;
+#if defined(FNAF_MACOS)
+    u32 DeviceId() const { return m_deviceId; }
+#endif
 
 private:
     struct VoiceSlot {

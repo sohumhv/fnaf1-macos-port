@@ -32,6 +32,7 @@
 #if defined(FNAF_MACOS)
 #include <SDL3/SDL.h>
 #include "MacMetalContext.h"
+#include "MacPlaytest.h"
 typedef unsigned int DWORD;
 typedef unsigned short WORD;
 typedef unsigned char BYTE;
@@ -39,7 +40,11 @@ typedef const wchar_t* LPCWSTR;
 #define D3DCOLOR_XRGB(r, g, b) (0xFF000000u | ((u32)(r) << 16) | ((u32)(g) << 8) | (u32)(b))
 #define XMB_ERRORICON 1
 #define XMB_WARNINGICON 2
-static void Sleep(unsigned int ms) { SDL_Delay(ms); }
+// The frame loop's Sleep(16) calls: pace to 60 Hz from a deadline instead of
+// adding 16 ms on top of the frame's own work (that ran the clock ~7% slow).
+static void Sleep(unsigned int ms) {
+    if (ms == 16) MacPaceFrame(); else SDL_Delay(ms);
+}
 #else
 #include <xtl.h>
 #include <xinputdefs.h>   // XINPUT_KEYSTROKE / XINPUT_FLAG_KEYBOARD
@@ -88,7 +93,13 @@ static bool         g_devIniLoaded = false;
 // current directory must not silently configure the game. A missing file
 // is not an error — every flag simply keeps its default.
 static void ReadDevIni() {
+#if defined(FNAF_MACOS)
+    static char kPath[1024];
+    const char* base = SDL_GetBasePath();
+    Snprintf(kPath, sizeof(kPath), "%sdev.ini", base ? base : "./");
+#else
     static const char* const kPath = "game:\\dev.ini";
+#endif
     FILE* f = fopen(kPath, "rb");
     if (!f) return;
     const char* used = kPath;
@@ -398,6 +409,7 @@ static void WideToUtf8(const wchar_t* text, char* output, size_t outputSize) {
 }
 
 static void PumpPlatformEvents() {
+    MacFramePool();
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT ||
@@ -858,6 +870,7 @@ static f32   s_goldItsmeT = 0.0f;   // v2.35: IT'S ME burst clock during his vis
 // frame change and a death retry within one app run (cleared on restart).
 static i32  g_custLevels[4] = { 0, 0, 0, 0 };
 static i32  g_custSel = 0;
+static bool g_devGod   = false;   // god mode
 static bool g_creepyToMenu = false;   // the 1987 easter egg returns to the title
 
 // v2.35: DEV — spawn the REAL Golden Freddy pipeline in the office
@@ -924,7 +937,7 @@ static void TickGoldenFreddy(Game& game, GameRender& render) {
                 s_goldInOffice = false; s_goldState = 0; s_goldTimer = 0.0f;
                 s_goldItsmeT = 0.0f;
                 g_itsmeT = -1.0f;
-                game.DebugTriggerGoldenFreddy();
+                if (!g_devGod) game.DebugTriggerGoldenFreddy();   // god mode: no kill
             }
         }
     }
@@ -1274,7 +1287,6 @@ static i32  g_devSel   = 0;
 static i32  g_devNight = 1;
 static i32  g_devAnim  = 0;       // 0 Freddy / 1 Bonnie / 2 Chica / 3 Foxy / 4 Golden Freddy
 static i32  g_devSound = 0;       // sound-test index
-static bool g_devGod   = false;   // god mode
 static bool g_devAnalogDoor = false;   // v2.21: analog-door test feature (DEV toggle)
 static bool g_devHoldLights = false;   // v2.21: lights as hold-button (DEV toggle)
 // v2.163: the camera-switch white flash's brightness, 0..100 (percent).
@@ -1576,7 +1588,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.183 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.184 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1591,11 +1603,17 @@ int main(int argc, char* argv[]){
     cb.onLightChange=OnLightChange; cb.onAnimatronicMove=OnAnimatronicMove;
     cb.onFoxyStageChange=OnFoxyStageChange; cb.onFoxyDoorBang=OnFoxyDoorBang;
     game.SetCallbacks(cb);
+#if defined(FNAF_MACOS)
+    if (MacPlaytestFlag("FNAF_PLAYTEST") && MacPlaytestString("FNAF_GOD"))
+        g_devGod = MacPlaytestFlag("FNAF_GOD");
+#endif
+    // dev.ini god=1 used to set only the menu's flag, never the game's
+    if (g_devGod) game.SetDebugGodMode(true);
     i32 cmdNight=0; if(argc>1){ cmdNight=atoi(argv[1]); if(cmdNight<1)cmdNight=1; if(cmdNight>7)cmdNight=7; }
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.183 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.184 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
@@ -1717,6 +1735,10 @@ int main(int argc, char* argv[]){
     printf("BOOT: audio init\n");
     g_audio.Init();
     printf("BOOT: audio ok\n");
+#if defined(FNAF_MACOS)
+    MacPreventAppNap();
+    MacPlaytestInit(g_audio.DeviceId());
+#endif
     g_render.Init(&g_batch,&g_text,&g_pak);
     // v2.163: the camera-switch flash's brightness (dev.ini / the DEV menu)
     g_render.SetCamFlashPercent(g_camFlashPercent);
@@ -1770,6 +1792,13 @@ int main(int argc, char* argv[]){
     g_fade.Init();
     g_fade.StartIn(1.010f);
     if(cmdNight!=0){ game.Init(cmdNight); g_ach.BeginNight(cmdNight); state=GAME_STATE_NIGHT_START; g_fade.Clear(); }
+#if defined(FNAF_MACOS)
+    // playtest: Night 7 with FNAF_CUSTOM goes through the real Customize screen
+    {
+        i32 want[4];
+        if (cmdNight == 7 && MacPlaytestCustomLevels(want)) state = GAME_STATE_CUSTOMIZE;
+    }
+#endif
 
     i32 tickCount=0;
     static int menuFrameCounter = 0;
@@ -1794,6 +1823,25 @@ int main(int argc, char* argv[]){
         if (!g_appRunning) break;
 #endif
         GameInput gi; UpdateInput(gi);
+#if defined(FNAF_MACOS)
+        MacPlaytestInput(gi, state, game, g_custLevels, g_custSel);
+        if (!MacPlaytestObserve(state, game)) break;
+        // playtest: FNAF_SCARE forces one scare 3 s into the night
+        if (MacPlaytestActive() && state == GAME_STATE_PLAYING &&
+            game.GetTimer().GetTickCounter() == 180) {
+            const char* scare = MacPlaytestString("FNAF_SCARE");
+            const char* names[4] = { "freddy", "bonnie", "chica", "foxy" };
+            for (int a = 0; scare && a < 4; ++a) {
+                if (strcmp(scare, names[a]) == 0) {
+                    game.DebugTriggerJumpscare((AnimatronicId)a);
+                    StartTransition(state, GAME_STATE_JUMPSCARE);
+                }
+            }
+            if (scare && strcmp(scare, "powerout") == 0) game.DebugTriggerPowerOut();
+            if (scare && strcmp(scare, "sixam") == 0) game.DebugForceNightComplete();
+            if (scare && strcmp(scare, "golden") == 0) DebugSpawnGoldenFreddy();
+        }
+#endif
         bool devToggled = false;   // v2.17: Start+B fired this frame (swallow it)
         // v2.92: boot timeline — the first module frame and the first lazy
         // texture load are the new suspects in the streaming hang.
@@ -2496,9 +2544,10 @@ int main(int argc, char* argv[]){
             // v2.22: Freddy nose honk easter egg (group 349, click "Active 26").
             // The official console maps it to Y; gated to the office (monitor down)
             // since the poster/nose is an office object.
-            if(gi.yToggle && !game.GetCameras().IsMonitorUp())
+            if(gi.yToggle && !game.GetCameras().IsMonitorUp()){
                 g_audio.Play(&g_pak, Snd::PARTY_FAVOR, false, 0.9f);
                 RumbleKick(0, 12000, 0.05f);   // v2.37: nose honk — micro right-motor click
+            }
             if(gi.pause){
                 if(s_phonePlaying){ for(int v=0;v<5;++v) g_audio.Stop(Snd::VOICEOVER[v]); s_phonePlaying=false; }
                 // stop the office ambience when leaving to the menu, else it keeps
@@ -2518,7 +2567,11 @@ int main(int argc, char* argv[]){
 
         // ---------------- LOGIC TICK (60 Hz) ----------------
         if(g_fade.phase != 1){
+#if defined(FNAF_MACOS)
+            accumulator += MacPlaytestTimescale(game) / 60.0f;
+#else
             accumulator += 1.0f/60.0f;
+#endif
             while(accumulator >= tickDelta){
                 GameState ns = game.Tick();
                 accumulator -= tickDelta;
@@ -2534,7 +2587,10 @@ int main(int argc, char* argv[]){
                     scareElapsed < (f32)game.GetJumpscareDurationSec())
                     break;
                 if(ns != GAME_STATE_PLAYING){
-                    if(ns != state) {
+                    // 6 AM leaves its screen only through the routing below,
+                    // which saves progress; the game's own 5 s timer used to
+                    // jump to the title first and lose the night 5-7 stars.
+                    if(ns != state && state != GAME_STATE_NIGHT_COMPLETE) {
                         if (state == GAME_STATE_JUMPSCARE)
                             g_debugConsole.Print("SCARE end: rend=%.2f/%.2fs",
                                 scareElapsed, (f32)game.GetJumpscareDurationSec());
@@ -2722,7 +2778,9 @@ int main(int argc, char* argv[]){
             }
         }
         Sleep(16);
-        if(tickCount>36000) break;
+#if !defined(FNAF_MACOS)
+        if(tickCount>36000) break;   // on a desktop this quit the app after 10 min
+#endif
     }
     ShutdownD3D();
     return 0;

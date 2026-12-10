@@ -401,6 +401,15 @@ eagerly. FNAF1/2/3/4 stay on the eager `Load()`. The games run **from HDD**,
 so the XDK's DVD stack (XFileCache, ReadFileScatter, physical sort keys)
 does not apply.
 
+### Repairing broken texture blocks
+
+The pack tool writes some DXT blocks with wrong colours (stray white pixels).
+Dump the images with CTFAK-CPP's "Image Dumper", then repair the pak in place:
+
+```sh
+python3 FNAF1-Recomp-proj/tools/repair_pak.py /path/to/fnaf1.pak "/path/to/output/Five Nights at Freddys/Images"
+```
+
 ## Saves
 
 - The save file is the original extension-less **`freddy`** (INI:
