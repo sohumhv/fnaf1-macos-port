@@ -43,25 +43,41 @@ night 5 wrote `beatgame=1`, night 6 `beat6=1`, 20/20/20/20 `beat7=1`.
 No AddressSanitizer errors. UBSan reported three undefined operations (two
 RNG overflows, one negative shift), now fixed.
 
+## Follow-up, v2.185
+
+| Check | Result |
+|---|---|
+| Random seed | `FNAF_SEED=5` twice: same death on the same tick. Unseeded runs differ |
+| Clock, 1x, window minimized, night 1 | 1 AM 90.6 s and 2 AM 179.6 s after the night began; 60.0 fps |
+| Golden Freddy, 1987, 1/10000 roll (forced) | image 548, XSCREAM2, app closed with exit 0, ASan/UBSan quiet |
+| New Game through night 5, from the title | each 6 AM led to the next night; night 5 wrote `beatgame=1`, `level=6` |
+| Continue with `level=3`; with `level=6` | started night 3; started night 5 |
+| 6th Night row | night 6; wrote `beat6=1` |
+| Custom Night row, 20/20/20/20; 3/3/3/3 | `beat7=1`; `beat7` stayed 0 |
+| 6th Night row while locked | cannot be selected |
+
+6 AM was forced in the progression runs (`FNAF_SCARE=sixam`).
+
+Keys, sent as Cocoa key events to the app: A/D look left/right, W/S look
+up/down, J/L/I/K right stick, arrows camera navigation, Space monitor/confirm,
+Return Start (confirms on the title), Backspace back, Q/E lights, 1/2 doors,
+F is X, R is Y. Left+Right Ctrl together open the tuner (one alone does
+nothing; the pair was not tested). Escape is not mapped, while the original
+quits on Escape.
+
 ## Open, not changed
 
-- Both RNGs start from a constant seed and are never seeded, so every attempt
-  at a night plays out the same way. Their low bits also have a short period.
-  Each night above therefore explored one AI path.
-- Golden Freddy: the dump ends on "creepy end" (image 548) and closes the app.
-  The port draws image 545 ("creepy start") and goes to game over, because the
-  logic tick wins the race against the `exit(0)` in the render path.
-- 1987: the dump also goes to "creepy end" and closes; the port returns to
-  the title.
+- The title static is drawn as alpha-over. The frame data gives it ink effect
+  9 (additive in Clickteam), so the Freddy behind it is much dimmer here.
+- The title's 1/1000 "creepy start" roll (group 62) is not implemented.
+- There is no mouse input; the original is mouse driven.
 
 ## Not verified
 
-- Tearing: not observed in captures, which cannot show display tearing. Needs
-  a human eye. Frame pacing and broken texture blocks were fixed.
+- Tearing: captures cannot show display tearing. Needs a human eye.
 - Sound by ear, a physical keyboard or gamepad, and a night with a human
   playing without god mode.
-- The Xbox 360 build (shared files changed: `main.cpp`, `Game.cpp`,
-  `AnimatronicAI.cpp`, `PakLoader.cpp`).
+- The Xbox 360 build, which is out of scope for the macOS port.
 
 ## Repeat a run
 
@@ -72,5 +88,7 @@ FNAF_PLAYTEST=1 FNAF_GOD=1 FNAF_TIMESCALE=2 FNAF_TIMESCALE_AFTER=60 ./fnaf_macos
 
 Other switches: night as the first argument, `FNAF_CUSTOM=f,b,c,x` (with
 night 7), `FNAF_IDLE=1`, `FNAF_SCARE=freddy|bonnie|chica|foxy|powerout|golden|sixam`,
-`FNAF_FRAMES=<dir>`, `FNAF_FRAMES_EVERY=<n>`. Progress is written to the real
+`FNAF_FRAMES=<dir>`, `FNAF_FRAMES_EVERY=<n>`, `FNAF_SEED=<n>`,
+`FNAF_KEYTEST=1`, `FNAF_MENU=continue|sixth|custom`, `FNAF_MENU_RETURN=1`,
+`FNAF_MINIMIZE=1`, `FNAF_FORCE_EGG=1`. Progress is written to the real
 save unless `CFFIXED_USER_HOME` points at a scratch folder.

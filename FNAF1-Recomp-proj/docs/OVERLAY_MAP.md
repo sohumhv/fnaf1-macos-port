@@ -103,6 +103,8 @@ v2.46 user decision: the CAMERA static is FIXED at CAM_STATIC_ALPHA = 0.48
 flicker reads as almost no noise on the dark room art on HW. The event
 truth above (group 13 formula) stays as the documented deviation label;
 RenderCamera carries the note.
+v2.185: the fixed 0.48 is retired at the repository owner's request ("show it
+as it is supposed to look"); RenderCamera runs the group 13/14 formula again.
 
 CAM MAP BUTTONS (v2.45, same session): the map outlines img_164/145 carry
 NO button plates — the dark backing of each "CAM xA" button is a separate

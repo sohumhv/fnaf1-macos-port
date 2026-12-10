@@ -8,6 +8,7 @@
 
 #include "AnimatronicAI.h"
 #include <cstring>
+#include <cstdlib>
 
 namespace fnaf {
 
@@ -52,7 +53,9 @@ AnimatronicAI::AnimatronicAI()
 void AnimatronicAI::Reset() {
     m_attackOccurred = false;
     m_attacker = ANIM_FREDDY;
-    m_rngState = 12345;
+    // a fresh sequence every night (main() seeds rand() once at boot)
+    m_rngState = static_cast<i32>((static_cast<u32>(rand()) << 16) ^
+                                  static_cast<u32>(rand()));
     m_moveWho = 0;
     m_freddyPending = false;
     m_freddyDelayTicks = 0;
@@ -129,7 +132,8 @@ void AnimatronicAI::SetActive(AnimatronicId id, bool active) {
 i32 AnimatronicAI::RandomRange(i32 min, i32 max) {
     // unsigned arithmetic: the signed version overflowed (undefined)
     m_rngState = static_cast<i32>(static_cast<u32>(m_rngState) * 1664525u + 1013904223u);
-    u32 val = static_cast<u32>(m_rngState);
+    // the high half: an LCG's low bits repeat with a very short period
+    u32 val = static_cast<u32>(m_rngState) >> 16;
     i32 range = max - min + 1;
     if (range <= 0) return min;
     i32 result = min + static_cast<i32>(val % static_cast<u32>(range));

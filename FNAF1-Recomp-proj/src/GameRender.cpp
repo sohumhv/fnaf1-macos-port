@@ -241,9 +241,6 @@ static const int RAISE_SEQ[11] = {142,46,144,132,133,136,137,138,139,140,141};  
 // group 1 (coeff 50+Random(100) every 1.8 s -> alpha 0.42..0.80); see
 // RenderTitle.
 static const f32 MUTECALL_ALPHA  = 205.0f / 255.0f;  // coeff 50
-// v2.46 rev: the CAMERA static is a touch more transparent than the title's
-// old fixed 0.61 — between the old dense look and the group-13 flicker decode.
-static const f32 CAM_STATIC_ALPHA = 0.48f;
 
 // Desk pumpkin (Halloween easter egg, object "Active 28", 7 frames at
 // 143x150) -- in the frame data it is gated by Date&Time/'month'/'day'
@@ -857,8 +854,8 @@ void GameRender::RenderTitle(const MenuSystem& menu, bool hasSave, i32 stars) {
     const i32 sel = menu.GetMainSelection();
     DrawInstance(IMG_NEW_GAME,     275.0f, 420.0f, 0xFFFFFFFF, false);
     if (hasSave) DrawInstance(IMG_CONTINUE, 275.0f, 492.0f, 0xFFFFFFFF, false);
-    if (menu.GetUnlockedNight() >= 6) DrawInstance(IMG_SIXTH_NIGHT, 285.0f, 571.0f, 0xFFFFFFFF, false);
-    if (menu.GetUnlockedNight() >= 7) DrawInstance(IMG_CUSTOM_NIGHT, 324.0f, 639.0f, 0xFFFFFFFF, false);
+    if (menu.HasSixthNight()) DrawInstance(IMG_SIXTH_NIGHT, 285.0f, 571.0f, 0xFFFFFFFF, false);
+    if (menu.HasCustomNight()) DrawInstance(IMG_CUSTOM_NIGHT, 324.0f, 639.0f, 0xFFFFFFFF, false);
 
     // Stars for completed nights
     for (int i = 0; i < stars && i < 3; ++i) {
@@ -871,21 +868,20 @@ void GameRender::RenderTitle(const MenuSystem& menu, bool hasSave, i32 stars) {
     // instance (263,535), XSMALL digits right-aligned at x=263 with the
     // baseline at y=535. The word img_475 hotspot (-1,-5) lands it at
     // (175,517); the old VAR25 guess was the hidden 'loaded level' font.
-    if (hasSave) {
+    // the dump shows the night only while Continue is selected
+    if (hasSave && sel == MENU_OPT_CONTINUE) {
         DrawInstance(IMG_NIGHT_WORD, 174.0f, 512.0f, 0xFFFFFFFF, false);
         char nb[16];
-        Snprintf(nb, sizeof(nb), "%d", menu.GetSelectedNight());
+        Snprintf(nb, sizeof(nb), "%d", menu.GetContinueNight());
         const f32 nw = MeasureStripText(STRIP_XSMALL, nb, 1.0f);
         DrawStripText(STRIP_XSMALL, 263.0f - nw, 518.0f, nb, 0xFFFFFFFF, 1.0f);
     }
 
-    // ">>" cursor beside the active row. v2.141: the menu has three rows
-    // now (New Game / Continue / the hidden dev entry) — the 6th-night and
-    // Custom-night art rows stay decorative, the night flow goes through
-    // New Game / Continue.
+    // ">>" cursor beside the active row
     f32 ay = 420.0f;
-    if (sel == MENU_OPT_CONTINUE && hasSave) ay = 492.0f;
-    else if (sel == MENU_OPT_CONTINUE) ay = 420.0f;
+    if (sel == MENU_OPT_CONTINUE) ay = 492.0f;
+    else if (sel == MENU_OPT_SIXTH_NIGHT) ay = 571.0f;
+    else if (sel == MENU_OPT_CUSTOM_NIGHT) ay = 639.0f;
     const bool blink = ((int)(m_time * 2.0f)) % 2 == 0;
     if (blink && sel != MENU_OPT_DEV) DrawInstance(IMG_MENU_ARROW, 132.0f, ay, 0xFFFFFFFF, false);
 }
@@ -1386,16 +1382,15 @@ void GameRender::RenderCamera(const Game& game, bool phonePlaying) {
     // obj 42 "Active" (img 18/20/12..17), which group 82 SHOWs exactly
     // while viewing>0 (monitor up).
     //
-    // v2.46 (user decision): the camera static is FIXED, slightly more
-    // transparent than the title's — CAM_STATIC_ALPHA (0.48). The v2.45
-    // decode of event group 13 (per-frame act #65 sets the coefficient to
-    // alterable[0] = 150+Random(50)+tier*15 -> alpha 0.10..0.41) is the
-    // EVENT truth (docs/OVERLAY_MAP.md v2.45 addendum), but on the dark
-    // room art that flicker reads as almost no noise on hardware; the user
-    // tested the fixed looks and picked 0.48. (Deviation from the events,
-    // documented; an explicit label per the project rule "original
-    // behavior = game dump only, label deviations".)
-    DrawStaticOverlay(CAM_STATIC_ALPHA);
+    {
+        // groups 13/14: coefficient = 150 + Random(50) every frame, plus
+        // 15 x a level re-rolled once a second; alpha = 1 - coeff / 255
+        const unsigned frame = static_cast<unsigned>(m_time * 60.0f);
+        const unsigned second = static_cast<unsigned>(m_time);
+        const int coeff = 150 + (int)(TitleWinHash(frame) % 50u)
+                        + 15 * (int)(TitleWinHash(second + 7919u) % 3u);
+        DrawStaticOverlay((255 - coeff) / 255.0f);
+    }
 
     // v2.7.5: the monitor's blinking red REC light -- obj "Active 2",
     // anim [img_7 red 50x50, img_5 fully transparent] at speed 2
@@ -1524,10 +1519,9 @@ void GameRender::RenderJumpscare(AnimatronicId anim, f32 elapsed) {
     // (img_545, 1280x720) with two img_547 twinkles at (510,192)/(804,196),
     // drawn flat (frame 14 has no Perspective object) — NOT img_571 (that is
     // the CAM 2B easter-egg pose) and with no frame animation.
+    // Golden Freddy: the dump's "creepy end" frame, one full image
     if (anim == ANIM_COUNT) {
-        DrawFrame(IMG_CREEPY_FACE, 0.0f, 0.0f, SCREEN_W, SCREEN_H, 0xFFFFFFFF);
-        DrawFrame(IMG_CREEPY_TWINKLE, 510.0f, 192.0f, 32.0f, 32.0f, 0xFFFFFFFF);
-        DrawFrame(IMG_CREEPY_TWINKLE, 804.0f, 196.0f, 32.0f, 32.0f, 0xFFFFFFFF);
+        DrawFrame(IMG_CREEPY_END, 0.0f, 0.0f, SCREEN_W, SCREEN_H, 0xFFFFFFFF);
         return;
     }
 

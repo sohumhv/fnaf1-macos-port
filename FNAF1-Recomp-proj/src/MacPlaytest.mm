@@ -1,4 +1,4 @@
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 #import <SDL3/SDL.h>
 
 #include <cmath>
@@ -98,6 +98,85 @@ void Capture(const char* tag)
     MacMetalRequestCapture(path);
 }
 
+// FNAF_KEYTEST=1: send real Cocoa key events through the app's own event
+// queue and log what the game's input layer makes of each one. Nothing is
+// passed on to the game.
+bool g_keyTestDone = false;
+
+struct TestKey { const char* name; unsigned short code; unsigned long flag; };
+
+const TestKey kKeys[] = {
+    {"A", 0, 0}, {"D", 2, 0}, {"W", 13, 0}, {"S", 1, 0}, {"J", 38, 0},
+    {"L", 37, 0}, {"I", 34, 0}, {"K", 40, 0}, {"Left", 123, 0},
+    {"Right", 124, 0}, {"Up", 126, 0}, {"Down", 125, 0}, {"Space", 49, 0},
+    {"Backspace", 51, 0}, {"F", 3, 0}, {"R", 15, 0}, {"Return", 36, 0},
+    {"Q", 12, 0}, {"E", 14, 0}, {"1", 18, 0}, {"2", 19, 0},
+    {"LeftCtrl", 59, NSEventModifierFlagControl | 0x1},
+    {"RightCtrl", 62, NSEventModifierFlagControl | 0x2000},
+    {"Escape", 53, 0},
+};
+
+void PostKey(const TestKey& key, bool down)
+{
+    NSWindow* window = [[NSApp windows] firstObject];
+    NSEventType type = key.flag ? NSEventTypeFlagsChanged
+                                : (down ? NSEventTypeKeyDown : NSEventTypeKeyUp);
+    NSString* chars = @"";
+    NSEvent* event = [NSEvent keyEventWithType:type
+                                      location:NSZeroPoint
+                                 modifierFlags:(down ? key.flag : 0)
+                                     timestamp:[[NSProcessInfo processInfo] systemUptime]
+                                  windowNumber:[window windowNumber]
+                                       context:nil
+                                    characters:chars
+                   charactersIgnoringModifiers:chars
+                                     isARepeat:NO
+                                       keyCode:key.code];
+    [NSApp postEvent:event atStart:NO];
+}
+
+void RunKeyTest(const fnaf::GameInput& in, int frame)
+{
+    const int count = (int)(sizeof(kKeys) / sizeof(kKeys[0]));
+    const int step = 16, first = 60;
+    if (frame < first - step) return;
+    const int index = (frame - first + step) / step - 1;
+    const int phase = (frame - first + step) % step;
+    if (frame < first) return;
+    if (index >= count) { g_keyTestDone = true; return; }
+    static char seen[256];
+    // key events only reach a focused window, and the person at the Mac may
+    // take focus back at any time: ask for it before every key
+    if (phase == 0) {
+        seen[0] = 0;
+        [NSApp activateIgnoringOtherApps:YES];
+        [[[NSApp windows] firstObject] makeKeyAndOrderFront:nil];
+    }
+    if (phase == 4) PostKey(kKeys[index], true);
+    auto note = [&](bool on, const char* what) {
+        if (on && !std::strstr(seen, what)) {
+            std::strncat(seen, what, sizeof(seen) - std::strlen(seen) - 1);
+        }
+    };
+    note(in.lookDir < -0.5f, " lookLeft");   note(in.lookDir > 0.5f, " lookRight");
+    note(in.lookDirY < -0.5f, " lookDown");  note(in.lookDirY > 0.5f, " lookUp");
+    note(in.aimX < -0.5f, " aimLeft");       note(in.aimX > 0.5f, " aimRight");
+    note(in.aimY < -0.5f, " aimDown");       note(in.aimY > 0.5f, " aimUp");
+    note(in.cameraUp, " camUp");             note(in.cameraDown, " camDown");
+    note(in.cameraLeft, " camLeft");         note(in.cameraRight, " camRight");
+    note(in.cameraToggle, " monitor/confirm"); note(in.back, " back");
+    note(in.pause, " start");                note(in.xHeld, " X");
+    note(in.yToggle, " Y");
+    note(in.leftLightToggle, " leftLight");  note(in.rightLightToggle, " rightLight");
+    note(in.leftDoorToggle, " leftDoor");    note(in.rightDoorToggle, " rightDoor");
+    note(in.tunerToggle, " tuner");
+    if (phase == 9) PostKey(kKeys[index], false);
+    if (phase == step - 1)
+        std::printf("[pt] key %-10s ->%s%s\n", kKeys[index].name,
+                    seen[0] ? seen : " nothing",
+                    [NSApp isActive] ? "" : " (window not focused)");
+}
+
 } // namespace
 
 void MacPlaytestInit(unsigned int audioDevice)
@@ -139,16 +218,29 @@ void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
                       fnaf::i32 custSel)
 {
     if (!g_active) return;
+    const fnaf::GameInput real = input;
     input = fnaf::GameInput();
     static fnaf::GameState last = fnaf::GAME_STATE_DISCLAIMER;
     static int frame = 0;
     if (state != last) { frame = 0; last = state; }
     ++frame;
+    if (MacPlaytestFlag("FNAF_KEYTEST")) { RunKeyTest(real, frame); return; }
 
     if (state == fnaf::GAME_STATE_DISCLAIMER) {
         input.cameraToggle = frame == 90;
     } else if (state == fnaf::GAME_STATE_MENU) {
-        input.cameraToggle = frame == 180;   // default entry: New Game
+        // FNAF_MENU = continue | sixth | custom (default: New Game).
+        // FNAF_MENU_RETURN=1 confirms with Return instead of Space.
+        const char* want = std::getenv("FNAF_MENU");
+        int downs = 0;
+        if (want && !std::strcmp(want, "continue")) downs = 1;
+        if (want && !std::strcmp(want, "sixth")) downs = 2;
+        if (want && !std::strcmp(want, "custom")) downs = 3;
+        input.cameraDown = frame >= 120 && frame % 10 == 0 &&
+                           (frame - 120) / 10 < downs;
+        if (frame == 175) Capture("title");
+        if (MacPlaytestFlag("FNAF_MENU_RETURN")) input.pause = frame == 180;
+        else input.cameraToggle = frame == 180;
     } else if (state == fnaf::GAME_STATE_CUSTOMIZE) {
         fnaf::i32 want[4];
         if (frame < 90 || frame % 4 || !MacPlaytestCustomLevels(want)) return;
@@ -188,6 +280,17 @@ float MacPlaytestTimescale(const fnaf::Game& game)
 bool MacPlaytestObserve(fnaf::GameState state, const fnaf::Game& game)
 {
     if (!g_active) return true;
+    if (g_keyTestDone) return false;
+    // FNAF_MINIMIZE=1: minimize the window as the night starts.
+    static int playingFrames = 0;
+    if (state == fnaf::GAME_STATE_PLAYING && ++playingFrames == 60 &&
+        MacPlaytestFlag("FNAF_MINIMIZE")) {
+        int count = 0;
+        SDL_Window** windows = SDL_GetWindows(&count);
+        if (windows && count) SDL_MinimizeWindow(windows[0]);
+        SDL_free(windows);
+        std::printf("[pt] window minimized\n");
+    }
     static fnaf::GameState last = fnaf::GAME_STATE_DISCLAIMER;
     static int hour = 0, stateFrames = 0, frames = 0;
     static bool played = false, fast = false;

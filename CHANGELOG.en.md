@@ -3,6 +3,21 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.185 — original behaviour: random seed, creepy end, title rows, static
+
+- Both random generators are seeded from the clock at start-up (`FNAF_SEED`
+  repeats a run) and use their high bits.
+- "Creepy end" (frame 15) now matches the dump on all three routes into it: the
+  Golden Freddy kill, 1987 on Customize, and the 1/10000 roll after a game
+  over. It shows image 548, plays XSCREAM2 for 1 s and closes the game.
+- Title: 6th Night (after night 5) and Custom Night (after night 6) can be
+  selected. Continue never goes past night 5. The night number shows only while
+  Continue is selected. Return confirms, as well as Space.
+- Camera static: back to the event data (groups 13/14, alpha about 0.12-0.41)
+  in place of the fixed 0.48 chosen in v2.46.
+- Playtest: `FNAF_KEYTEST=1`, `FNAF_MENU`, `FNAF_MENU_RETURN`, `FNAF_MINIMIZE`,
+  `FNAF_FORCE_EGG`.
+
 ## v2.184 — macOS stability, clock and asset fixes; unattended playtest
 
 - Stray white pixels: CTFAK-CPP's "Recomp Pack" DXT encoder writes some
