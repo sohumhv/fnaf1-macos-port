@@ -26,6 +26,10 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
     Bonnie/Chica/Foxy joining at 2/3 AM keep the dump's grid.
   - Foxy's kill/bang waits for a settled door (groups 323/324).
 
+- Power-out is the dump's sequence again (groups 272-302): dark office, the
+  music box with the face re-rolled every 50 ms (it was every 0.5 s), a 21-frame
+  buzz blink, black, then the kill on a 2 s / 20 s grid. The shortened staging
+  and the footsteps cue are removed. Timer rolls sit on the night clock's grid.
 - macOS: the window, the app bundle and the installer use the name
   "Five Nights at Freddy's" (the app installs as
   `~/Applications/Five Nights at Freddy's.app`). Save names are unchanged.

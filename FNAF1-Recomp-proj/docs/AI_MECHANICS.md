@@ -123,8 +123,10 @@ Path: `1A → 1B → 7 Bathrooms → 6 Kitchen → 4A → 4B → door zone → o
    4B until you raise the tablet — the documented "check cameras to
    advance Freddy" behaviour.
 5. At the door zone with monitor down, power on, `fox progress < 5`:
-   every 1 s, **Random(4)==1 (25 %)** → kill (anim 65) (group 406).
-   With the monitor up he just stands there.
+   on every 1 s boundary of the night clock, **Random(4)==1 (25 %)** → kill
+   (anim 65) (group 406). The door state is not part of the test (it only
+   decides whether he can enter at 4B, groups 394/395). With the monitor up
+   he just stands there.
 6. Every step also sets the laugh timer `Random(3)+1` (groups 389–395, audioned
    through groups 402–404).
 
@@ -228,11 +230,12 @@ only instantaneous channel-volume sets and hard stop-alls.
 Port status (v2.48/2.49): the office kills use dump-exact anims and the
 delays above (Freddy 7/30 s, Bonnie/Chica 9/60 s, Foxy/Golden/dark = instant);
 the scare length = the kill-anim duration (0.65 / 0.83 / 1.03 s / dark 0.85).
-The power-out staging in the port collapses to jingle → dark kill
-(USER DECISION — the dump's buzz/black gap is documented here but not played),
-with ONE wiki detail spliced in between (user-picked): after the jingle cuts,
-Freddy's footsteps (`deep steps`) are heard for a 1.5 s dark warning window
-("before Freddy's jumpscare his footsteps are audible"), then the dark kill.
+Power-out (v2.191): the port plays the dump's four phases 1:1 — dark office,
+music box + face flicker re-rolled every 50 ms, a 21-frame buzz blink, black —
+with every "Every N ms" Timer on the frame clock's own grid (a roll or forced
+advance happens at the next multiple of 5 s / 20 s / 2 s of night time, not N
+ms after the phase began). The earlier shortened staging and the spliced
+footsteps cue are gone.
 
 ## 10. Misc
 
