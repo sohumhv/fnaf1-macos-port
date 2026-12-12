@@ -1044,7 +1044,7 @@ void OnFoxyDoorBang(f32 p){
     // plays every ~3 bangs" report apart from "door was closed".
     int bangIdx = (int)((p - 1.0f) / 5.0f) + 1;
     if (bangIdx < 1) bangIdx = 1;
-    const bool doorClosed = g_gameRef ? g_gameRef->GetDoors().IsDoorClosed(DOOR_RIGHT) : false;
+    const bool doorClosed = g_gameRef ? g_gameRef->GetDoors().IsDoorClosed(DOOR_LEFT) : false;
     g_debugConsole.Print("FOXY bang #%d door=%s", bangIdx, doorClosed ? "closed" : "open");
     // v2.53 (group 324): the bang is just knock2 ch9 — the pounding sample
     // returned to its ambience home (the periodic door-pounding, group 271,
