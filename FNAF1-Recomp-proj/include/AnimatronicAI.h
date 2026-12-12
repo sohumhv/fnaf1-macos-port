@@ -118,7 +118,8 @@ private:
     bool m_freddyGo;           // alterable[12] == 2 -> take one step now
     bool m_freddyAtDoorZone;   // standing at "freddy got in" (right door)
     i32  m_freddyPathIndex;    // 0..5 into s_freddyPath
-    i32  m_freddyDoorRollAccum;// 1 s accumulator for the 25 % door kill
+    i32  m_freddyDoorRollAccum;// unused since v2.191 (kept for layout)
+    i32  m_secTick;            // free-running tick count: the dump's Timer 1000 fires on its boundaries
 
     // Foxy state (mirrors fox progress + chica alterables 5/6/12/15)
     FoxyStage m_foxyStage;

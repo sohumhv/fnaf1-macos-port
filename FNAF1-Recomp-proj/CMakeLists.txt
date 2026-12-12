@@ -123,6 +123,13 @@ target_compile_definitions(fnaf_macos PRIVATE FNAF_MACOS FNAF_LIVE_SAFE)
 target_compile_options(fnaf_macos PRIVATE -Wall -Wextra)
 target_link_libraries(fnaf_macos PRIVATE fnaf_macos_fnaf1_core)
 
+add_executable(fnaf_ai_mirror_test
+    tools/test_ai_mirror.cpp
+)
+target_include_directories(fnaf_ai_mirror_test PRIVATE include)
+target_compile_definitions(fnaf_ai_mirror_test PRIVATE FNAF_MACOS)
+target_link_libraries(fnaf_ai_mirror_test PRIVATE fnaf_macos_fnaf1_core)
+
 add_executable(fnaf_macos_mouse_test
     src/MacMouse.cpp
     tools/test_macos_mouse.cpp
@@ -149,6 +156,7 @@ target_link_libraries(fnaf_metal_sprite_batch_test PRIVATE
 enable_testing()
 add_test(NAME fnaf_input_mapping COMMAND fnaf_input_mapping_test)
 add_test(NAME fnaf_macos_mouse COMMAND fnaf_macos_mouse_test)
+add_test(NAME fnaf_ai_mirror COMMAND fnaf_ai_mirror_test)
 add_test(NAME fnaf_macos_pak_loader COMMAND fnaf_macos_pak_loader_test)
 add_test(NAME fnaf_macos_audio COMMAND fnaf_macos_audio_test)
 set_tests_properties(fnaf_macos_audio PROPERTIES

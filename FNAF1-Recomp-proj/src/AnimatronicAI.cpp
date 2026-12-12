@@ -40,6 +40,7 @@ AnimatronicAI::AnimatronicAI()
     , m_freddyAtDoorZone(false)
     , m_freddyPathIndex(0)
     , m_freddyDoorRollAccum(0)
+    , m_secTick(0)
     , m_foxyStage(FOXY_STAGE_0)
     , m_foxyRunTimer(0)
     , m_foxyLurkTimer(0)
@@ -63,6 +64,7 @@ void AnimatronicAI::Reset() {
     m_freddyAtDoorZone = false;
     m_freddyPathIndex = 0;
     m_freddyDoorRollAccum = 0;
+    m_secTick = 0;
     m_foxyStage = FOXY_STAGE_0;
     m_foxyRunTimer = 0;
     m_foxyLurkTimer = 0;
@@ -198,6 +200,7 @@ i32 AnimatronicAI::OnTick(const DoorSystem& doors,
 
     const f64 dt = TimeConstants::TICK_INTERVAL_SEC;
     const bool monitorUp = cameras.IsMonitorUp();
+    ++m_secTick;
 
     // ---- Foxy tablet cooldown (chica alterable[12], groups 313/329) ----
     // While any camera is up it is re-armed every 0.1 s; otherwise decays.
@@ -245,11 +248,13 @@ void AnimatronicAI::RunOpportunity(AnimatronicId id, f64 interval,
                                     const CameraSystem& cameras,
                                     AITickResult* results, i32& count, i32 max) {
     Animatronic& anim = m_animatronics[static_cast<i32>(id)];
-    if (!anim.active || anim.aiLevel <= 0 || anim.hasAttacked) return;
-
+    // v2.191: the dump's opportunity Timers run from the start of the night
+    // whatever the AI level is (groups 188-191 only gate the roll), so an
+    // animatronic that wakes at 2/3 AM joins the existing 4.97 s grid.
     m_oppAccum[id] += TimeConstants::TICK_INTERVAL_SEC;
     if (m_oppAccum[id] < interval) return;
     m_oppAccum[id] -= interval;
+    if (!anim.active || anim.aiLevel <= 0 || anim.hasAttacked) return;
 
     if (id == ANIM_BONNIE) {
         // Group 188: roll -> claim the shared "move who?" channel (1)
@@ -262,6 +267,7 @@ void AnimatronicAI::RunOpportunity(AnimatronicId id, f64 interval,
         if (!m_freddyAtDoorZone && !cameras.IsMonitorUp() &&
             CheckAIRoll(anim.aiLevel)) {
             m_freddyPending = true;
+            m_freddyGo = false;   // group 190 sets alterable[12] = 1 (2 -> 1)
         }
     } else if (id == ANIM_FOXY) {
         // Group 191: not watching the Cove, tablet cooldown spent,
@@ -418,16 +424,13 @@ void AnimatronicAI::UpdateFreddy(const DoorSystem& doors, const CameraSystem& ca
             m_freddyDoorRollAccum = 0;
             return;
         }
-        if (!cameras.IsMonitorUp() && doors.IsDoorClosed(DOOR_RIGHT) == false) {
-            m_freddyDoorRollAccum++;
-            if (m_freddyDoorRollAccum >= 60) {      // Timer 1000 = 1 s
-                m_freddyDoorRollAccum = 0;
-                if (RandomRange(0, TimeConstants::FREDDY_DOOR_KILL_DENOM - 1) == 1) {
-                    RegisterAttack(ANIM_FREDDY, results, count, max);
-                }
+        // v2.191 (group 406): Timer 1000 is a global 1 s boundary checked
+        // against "viewing == 0"; there is NO door condition (the door state
+        // only mattered for letting him in at 4B, groups 394/395).
+        if (!cameras.IsMonitorUp() && m_secTick % 60 == 0) {
+            if (RandomRange(0, TimeConstants::FREDDY_DOOR_KILL_DENOM - 1) == 1) {
+                RegisterAttack(ANIM_FREDDY, results, count, max);
             }
-        } else {
-            m_freddyDoorRollAccum = 0;
         }
         return;
     }
@@ -439,10 +442,14 @@ void AnimatronicAI::UpdateFreddy(const DoorSystem& doors, const CameraSystem& ca
     if (freddy.currentRoom == ROOM_EAST_HALL_CORNER && m_freddyGo) {
         const CameraId viewed = cameras.GetCurrentCamera();
         if (cameras.IsMonitorUp() && viewed != CAM_4B) {
+            // v2.191: alterable[12] stays 2 until one of the two groups can
+            // actually fire (the retreat is held while CAM 4A is watched).
+            const bool enter = !doors.IsDoorClosed(DOOR_RIGHT);
+            if (!enter && viewed == CAM_4A) return;
             m_freddyGo = false;
             m_freddyPending = false;
             m_freddyDelayTicks = 0;
-            if (!doors.IsDoorClosed(DOOR_RIGHT)) {
+            if (enter) {
                 freddy.currentRoom = ROOM_RIGHT_DOOR;
                 m_freddyAtDoorZone = true;
                 AddResult(results, count, max, AI_EVENT_MOVED, ANIM_FREDDY, ROOM_RIGHT_DOOR);
@@ -451,7 +458,7 @@ void AnimatronicAI::UpdateFreddy(const DoorSystem& doors, const CameraSystem& ca
                 // lights (both light states := 0); Game zeroes the DoorSystem.
                 AddResult(results, count, max, AI_EVENT_FREDDY_IN_OFFICE,
                           ANIM_FREDDY, ROOM_RIGHT_DOOR);
-            } else if (viewed != CAM_4A) {
+            } else {
                 freddy.currentRoom = ROOM_EAST_HALL;   // retreat to 4A
                 m_freddyPathIndex = 4;
                 AddResult(results, count, max, AI_EVENT_MOVED, ANIM_FREDDY, ROOM_EAST_HALL);
@@ -483,6 +490,16 @@ void AnimatronicAI::UpdateFreddy(const DoorSystem& doors, const CameraSystem& ca
     if (!m_freddyGo) return;
 
     // ---- Take ONE path step (groups 389-392: no monitor condition) ----
+    // v2.191: a blocked step keeps alterable[12] == 2 (the groups simply do
+    // not fire) and goes through the moment the block lifts, with no new
+    // opportunity needed. 4B is only left by the decision block above.
+    if (freddy.currentRoom == ROOM_EAST_HALL_CORNER) return;
+    if (freddy.currentRoom == ROOM_SHOW_STAGE) {
+        const Animatronic& b0 = m_animatronics[ANIM_BONNIE];
+        const Animatronic& c0 = m_animatronics[ANIM_CHICA];
+        if (b0.currentRoom == ROOM_SHOW_STAGE || c0.currentRoom == ROOM_SHOW_STAGE) return;
+    }
+    if (freddy.currentRoom == ROOM_EAST_HALL && doors.IsLightOn(DOOR_RIGHT)) return;
     m_freddyGo = false;
 
     if (m_freddyPathIndex >= s_freddyPathLength - 2) {
@@ -490,21 +507,8 @@ void AnimatronicAI::UpdateFreddy(const DoorSystem& doors, const CameraSystem& ca
         m_freddyPathIndex = s_freddyPathLength - 2;
     }
 
-    // Step 1A -> 1B is blocked while Bonnie or Chica stand on the stage (group 389)
-    if (freddy.currentRoom == ROOM_SHOW_STAGE) {
-        const Animatronic& bonnie = m_animatronics[ANIM_BONNIE];
-        const Animatronic& chica  = m_animatronics[ANIM_CHICA];
-        if (bonnie.currentRoom == ROOM_SHOW_STAGE ||
-            chica.currentRoom  == ROOM_SHOW_STAGE) {
-            return; // stays pending-free; next opportunity re-arms
-        }
-    }
-
-    // v2.53 (group 393): the 4A -> 4B corner step requires the RIGHT door
-    // light OFF. The port used to let Freddy walk the lit corner.
-    if (freddy.currentRoom == ROOM_EAST_HALL && doors.IsLightOn(DOOR_RIGHT)) {
-        return; // next opportunity re-arms
-    }
+    // (group 389: 1A -> 1B needs the stage free of Bonnie/Chica; group 393:
+    // 4A -> 4B needs the right light off — both handled above.)
 
     m_freddyPathIndex++;
     const RoomId newRoom = s_freddyPath[m_freddyPathIndex];
@@ -577,6 +581,9 @@ void AnimatronicAI::UpdateFoxy(const DoorSystem& doors, const CameraSystem& came
         // At the door: the game force-drops the tablet (groups 321/322),
         // then group 323/324 decide bang vs kill.
         if (cameras.IsMonitorUp()) return;  // waits for the put-down
+        // groups 323/324 fire only on a SETTLED door (state 0 or 2)
+        { const f32 amt = doors.GetDoorAmount(DOOR_LEFT);
+          if (amt > 0.0f && amt < 1.0f) return; }
         if (!doors.IsDoorClosed(DOOR_LEFT)) {
             RegisterAttack(ANIM_FOXY, results, count, max);   // XSCREAM (group 323)
         } else {

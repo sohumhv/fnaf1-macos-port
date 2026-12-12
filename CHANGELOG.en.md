@@ -12,6 +12,20 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   the pose after they are inside the office; the doorway is "ready to attack"
   (groups 214/215), where closing the door sends them back. Now only an
   occupant of the office jams the buttons.
+- AI audit against the dump (groups 188-244, 389-412, 315-329; new host test
+  `fnaf_ai_mirror`, which checks the RNG, the room graphs, the timers, Freddy,
+  Foxy and the night tables):
+  - Freddy's door-zone kill (group 406) has no door condition and rolls on the
+    global one-second Timer grid; the port required an open door and a fresh
+    60-tick wait after the monitor went down.
+  - A blocked Freddy step (stage occupied, right light on, 4A watched on the
+    way back) now waits and goes through when it clears, as alterable[12]
+    stays 2 in the dump; it used to be lost until the next roll.
+  - A successful Freddy roll now disarms a pending step (alterable[12] := 1).
+  - The opportunity timers run from the start of the night even at AI 0, so
+    Bonnie/Chica/Foxy joining at 2/3 AM keep the dump's grid.
+  - Foxy's kill/bang waits for a settled door (groups 323/324).
+
 - macOS: the window, the app bundle and the installer use the name
   "Five Nights at Freddy's" (the app installs as
   `~/Applications/Five Nights at Freddy's.app`). Save names are unchanged.
