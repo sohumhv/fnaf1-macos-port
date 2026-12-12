@@ -50,7 +50,7 @@ cd /tmp/fnaf1-recomp-macos-build
 ```
 
 Use the visible app window with the mouse, a keyboard or an SDL-compatible
-gamepad. Mouse controls are in `README.macOS.md`. Current macOS keyboard mapping:
+gamepad. Mouse controls are in `README.md`. Current macOS keyboard mapping:
 
 | Action | Key |
 |---|---|
