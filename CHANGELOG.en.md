@@ -3,6 +3,12 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.189 — black frame backgrounds
+
+- The clear colour under each screen was tinted (green on 6 AM, dark red on
+  game over, grey under the scares, navy in the office). The dump's frames are
+  all black behind their art, so every state clears to black now.
+
 ## v2.188 — night card: the blip flash plays once
 
 - The night card ("12:00 AM / 1st Night") looped the white-noise blip frames

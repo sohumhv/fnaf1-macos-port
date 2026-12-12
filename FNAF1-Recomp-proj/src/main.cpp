@@ -321,19 +321,12 @@ static void ShutdownD3D() {
 
 // Common per-frame frame begin/end -------------------------------------------------
 static u32 ColorForState(GameState state, f32 power) {
-    switch (state) {
-        case GAME_STATE_MENU: return D3DCOLOR_XRGB(10, 10, 10);
-        case GAME_STATE_DISCLAIMER: return D3DCOLOR_XRGB(0, 0, 0);
-        case GAME_STATE_INTRO_AD:   return D3DCOLOR_XRGB(0, 0, 0);   // v2.7.13
-        case GAME_STATE_NIGHT_START: return D3DCOLOR_XRGB(5, 5, 20);
-        case GAME_STATE_PLAYING: { BYTE g = (BYTE)((power/100.0f)*30.0f); return D3DCOLOR_XRGB(5, 5+g, 20); }
-        case GAME_STATE_POWER_OUT: return D3DCOLOR_XRGB(2, 2, 4);
-        case GAME_STATE_JUMPSCARE: return D3DCOLOR_XRGB(200, 200, 200);
-        case GAME_STATE_NIGHT_COMPLETE: return D3DCOLOR_XRGB(5, 40, 5);
-        case GAME_STATE_GAME_OVER: return D3DCOLOR_XRGB(40, 0, 0);
-        case GAME_STATE_CUSTOMIZE: return D3DCOLOR_XRGB(0, 0, 0);   // v2.46
-        default: return D3DCOLOR_XRGB(0,0,0);
-    }
+    // Every frame of the dump has a black background (the white ones, "the
+    // end" and "creepy start", draw full-screen art). The old per-state tints
+    // (green on 6 AM, red on game over, grey under the scares) only showed
+    // where art did not cover, e.g. during fades.
+    (void)state; (void)power;
+    return D3DCOLOR_XRGB(0, 0, 0);
 }
 // v2.17: DEV/debug menu flag (Start + B) — defined HERE because FrameEnd's
 // console gate reads it (the definition used to sit below its first use).
@@ -1607,7 +1600,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.188 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.189 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1642,7 +1635,7 @@ int main(int argc, char* argv[]){
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.188 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.189 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
