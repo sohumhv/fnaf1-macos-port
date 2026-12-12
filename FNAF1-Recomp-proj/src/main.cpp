@@ -44,7 +44,7 @@ typedef const wchar_t* LPCWSTR;
 static void Sleep(unsigned int ms) {
     if (ms == 16) MacPaceFrame(); else SDL_Delay(ms);
 }
-#include "XdkCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
+#include "PlatformCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
 #define PlatformSleepMs(ms) Sleep(ms)
 static bool g_appRunning = true;
 static bool g_escapePressed = false;
@@ -360,20 +360,6 @@ static bool ShowPakErrorScreen(){
     SysPrompt(wszTitle, wszText, awszButtons, 1, 0, XMB_ERRORICON, &pressed);
     ExitToDashboard();
     return false;
-}
-
-// v2.23: ask whether to import a loose "freddy" save found next to the game
-// into the save storage. Same async pattern as ShowPakErrorScreen.
-static bool ShowImportSavePrompt(){
-    LPCWSTR wszTitle = L"Import save";
-    LPCWSTR wszText  = L"Do you want to import the save found in the game folder?";
-    LPCWSTR awszButtons[] = { L"No", L"Yes" };
-
-    // v2.34: system box first (1:1 feel on real HW); if it failed to show,
-    // the software prompt still lets the player answer (works on Xenia too)
-    DWORD pressed = 0;
-    SysPrompt(wszTitle, wszText, awszButtons, 2, 1, XMB_WARNINGICON, &pressed);
-    return pressed == 1;                   // 1 == "Yes"
 }
 
 // ============================================================
@@ -1543,34 +1529,6 @@ int main(int argc, char* argv[]){
     // single-device console (Slim + HDD, no MU slots) the selector answers
     // silently with the HDD and never shows UI; later saves/mounts (incl. the
     // import below) then never invoke XAM's UI pipeline mid-flow — that was
-    // the ACCESS_DENIED storm source.
-    printf("BOOT: storage pick\n");
-    Progress::PrimeStorage();
-    printf("BOOT: storage ok\n");
-    // v2.23: if a loose "freddy" save is found next to the game, ask before
-    // importing it into the save storage.
-    // v2.43: NO second box and NO dashboard exit — the import runs BEFORE
-    // the disclaimer, and RefreshMenuFromProgress right below reads the
-    // fresh progress in the SAME boot. Real HW: XAM keeps refusing new UI
-    // for a long while after a box closes, so any follow-up system screen
-    // is denied anyway.
-    if (Progress::HasLooseSave()) {
-        printf("IMPORT: loose freddy found, asking user\n");
-        g_debugConsole.Print("IMPORT: loose freddy found");
-        if (ShowImportSavePrompt()) {
-            printf("IMPORT: user chose YES, importing...\n");
-            g_debugConsole.Print("IMPORT: YES -> importing");
-            if (Progress::ImportSave()) {
-                printf("IMPORT: done, progress re-read this boot (no restart)\n");
-                g_debugConsole.Print("IMPORT: done -> same-boot read");
-            } else {
-                printf("IMPORT: FAILED (no source file or XContent down)\n");
-                g_debugConsole.Print("IMPORT: FAILED");
-            }
-        } else {
-            printf("IMPORT: user chose NO (or box timed out)\n");
-        }
-    }
     RefreshMenuFromProgress(menu);   // v2.7.13: boot from fnaf_save.bin
     g_ach.Init();                     // v2.14: load achievements (device already chosen)
     g_ach.SetDebugConsole(&g_debugConsole);   // v2.35: ACH results on the debug console

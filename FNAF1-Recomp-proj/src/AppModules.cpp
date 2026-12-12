@@ -18,7 +18,7 @@
 #include "PakLoader.h"      // FindTexture for the module's own draws
 #include "SpriteBatch.h"
 #include "InputSystem.h"    // GameInput snapshot (office pan / screen switch)
-#include "XdkCompat.h"      // Snprintf — XDK CRT predates C99 snprintf
+#include "PlatformCompat.h"      // Snprintf — XDK CRT predates C99 snprintf
 #include <cstdio>
 
 namespace fnaf {

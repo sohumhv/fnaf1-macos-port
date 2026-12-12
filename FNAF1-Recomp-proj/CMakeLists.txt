@@ -98,7 +98,7 @@ add_library(fnaf_macos_fnaf1_core STATIC
 )
 target_include_directories(fnaf_macos_fnaf1_core PUBLIC include)
 target_compile_definitions(fnaf_macos_fnaf1_core PUBLIC FNAF_MACOS)
-target_compile_definitions(fnaf_macos_fnaf1_core PRIVATE FNAF_LIVE_SAFE)
+target_compile_definitions(fnaf_macos_fnaf1_core PRIVATE)
 target_compile_options(fnaf_macos_fnaf1_core PRIVATE -Wall -Wextra)
 target_link_libraries(fnaf_macos_fnaf1_core PUBLIC
     fnaf_macos_input
@@ -118,7 +118,7 @@ add_executable(fnaf_macos
 set_source_files_properties(src/MacPlaytest.mm PROPERTIES
     COMPILE_OPTIONS "-fobjc-arc")
 target_include_directories(fnaf_macos PRIVATE include)
-target_compile_definitions(fnaf_macos PRIVATE FNAF_MACOS FNAF_LIVE_SAFE)
+target_compile_definitions(fnaf_macos PRIVATE FNAF_MACOS)
 target_compile_options(fnaf_macos PRIVATE -Wall -Wextra)
 target_link_libraries(fnaf_macos PRIVATE fnaf_macos_fnaf1_core)
 

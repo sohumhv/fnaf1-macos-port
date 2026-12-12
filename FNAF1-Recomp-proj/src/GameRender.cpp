@@ -84,7 +84,7 @@
  */
 
 #include "GameRender.h"
-#include "XdkCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
+#include "PlatformCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
 #include "PakAssets.h"
 #include "SpriteBatch.h"
 #include "TextRenderer.h"

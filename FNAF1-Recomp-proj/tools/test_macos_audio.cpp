@@ -1,6 +1,6 @@
 #include "AudioSystem.h"
 #include "PakLoader.h"
-#include "XdkCompat.h"
+#include "PlatformCompat.h"
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <cstring>
