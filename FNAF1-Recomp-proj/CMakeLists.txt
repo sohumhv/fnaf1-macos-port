@@ -111,7 +111,6 @@ add_executable(fnaf_macos
     src/AppModules.cpp
     src/AppRegistryMac.cpp
     src/DebugConsole.cpp
-    src/RoLMac.cpp
     src/MacMouse.cpp
     src/MacPlaytest.mm
     src/main.cpp

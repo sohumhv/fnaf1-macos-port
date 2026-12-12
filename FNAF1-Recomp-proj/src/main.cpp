@@ -18,7 +18,6 @@
 #include "MenuSystem.h"
 #include "Progress.h"     // v2.7.13: persistent night-flow progress
 #include "Achievements.h" // v2.14: in-game achievements
-#include "RoL.h"          // v2.97: SMC Ring of Light (battery divisions, scare red)
 #include "SpriteBatch.h"
 #include "PakLoader.h"
 #include "ScreenFade.h"   // v2.76: the shared CFT frame-transition model
@@ -111,35 +110,8 @@ static f32               g_itsmeRollTimer = 0.0f; // v2.53: 1 s accumulator for 
 static int               s_clickCooldown = 0;    // v2.53: 10-tick door/light anti-mash (dump g95)
 static int               s_camHighlight = -1;    // v2.62: pre-selected cam (CameraId) while the monitor is up (-1 = none)
 
-// v2.37: pad RUMBLE — two motors (left = low-freq thump, right = high-freq
-// buzz). XInputSetState with a linear-decay envelope (pattern: the scare-
-// flash timers). Kicks are one-shot; the last kick wins; an empty envelope
-// writes zeros every frame (safe in menus/pause).
-static DWORD s_rumL = 0, s_rumR = 0;
-static DWORD s_rumStartL = 0, s_rumStartR = 0;
-static f32   s_rumT = 0.0f, s_rumDur = 0.0f;
-
-static void RumbleKick(DWORD left, DWORD right, f32 seconds) {
-    if (seconds <= 0.0f) return;
-    if (seconds > 5.0f) seconds = 5.0f;         // safety cap
-    s_rumStartL = left; s_rumStartR = right;
-    s_rumL = left;     s_rumR = right;
-    s_rumDur = seconds; s_rumT = seconds;
-}
-
-static void TickRumble(f32 dt) {
-    (void)dt;
-    s_rumT = 0.0f;
-}
-
 // Game reference for callbacks needing state
 static Game* g_gameRef = nullptr;
-
-// v2.97: RoL diagnostics — every ACTUAL SMC Ring of Light write lands on
-// the on-screen debug console (registered after g_debugConsole.Init)
-static void RolDebugSink(const char* msg){
-    g_debugConsole.Print("%s", msg);
-}
 
 static const i32 SCREEN_W = 1280;
 static const i32 SCREEN_H = 720;
@@ -369,14 +341,12 @@ static void ExitToDashboard() {
     // v2.97: XLaunchNewImage kills the process WITHOUT the CRT shutdown, so
     // an atexit handler would never run — hand the Ring of Light back to the
     // dashboard BEFORE the image switch (otherwise our last state sticks).
-    rol::RestoreDefault();
     g_appRunning = false;
 }
 
 // v2.97: CRT-managed exits (return from main, the deliberate exit(0) force
 // close) DO run atexit — restore the ring there too.
 static void RolRestoreAtExit(){
-    rol::RestoreDefault();
 }
 
 static bool ShowPakErrorScreen(){
@@ -843,21 +813,6 @@ void OnTimeUpdate(i32 hour){
 }
 void OnPowerUpdate(f32 power){
     s_lastPower=power;
-    // v2.97: the Ring of Light IS the battery — the four quadrants are the
-    // power divisions ("Power left: NN%"), draining left-to-right. The SMC
-    // mixes red+green = ORANGE/yellow, so the whole ring also shifts color
-    // as the night drains: GREEN (healthy) -> ORANGE (halved) -> RED
-    // (dying). Ladder: 4 green >75%, 3 green >50%, 2 orange >25%,
-    // 1 orange 21..25%, 1 red 1..20%, dark at 0% (power-out hook also
-    // runs). RoL dedupes/throttles — safe at 60 Hz.
-    const int pct = (int)power;   // HUD truncate (999 tenths -> "99")
-    if (pct <= 0) { rol::SetAllOff(); return; }
-    const rol::QuadrantState c = (pct > 50) ? rol::Q_GREEN
-                               : (pct > 20) ? rol::Q_ORANGE : rol::Q_RED;
-    if      (pct > 75) rol::SetSolid(c);
-    else if (pct > 50) rol::SetQuadrants(c, c, c, rol::Q_OFF);
-    else if (pct > 25) rol::SetQuadrants(c, c, rol::Q_OFF, rol::Q_OFF);
-    else               rol::SetQuadrants(c, rol::Q_OFF, rol::Q_OFF, rol::Q_OFF);
 }
 
 // v2.48/2.49: XSCREAM is NOT always instant in the original — the office
@@ -896,10 +851,8 @@ void OnJumpscare(AnimatronicId anim){
     }
     g_audio.Stop(Snd::WHISPERING);   // v2.46: the office whisper dies with the kill
     // v2.37: the pad shakes at FULL force for the whole scare (both motors)
-    RumbleKick(65535, 65535, 1.4f);
     // v2.97: the WHOLE Ring of Light goes RED for the scare — restored on
     // game-over (OnGameOver) / 6 AM (OnNightComplete).
-    rol::SetSolid(rol::Q_RED);
     g_debugConsole.Print("SCARE %s begin", nm);
     // v2.23: no "lives" system — the original has none. A death just returns
     // to the title and Continue retries the same (unlocked) night; progress is
@@ -909,7 +862,6 @@ void OnJumpscare(AnimatronicId anim){
 void OnPowerOut(){
     printf("*** POWER OUT! ***\n");
     // v2.97: the battery is dead — dark ring (matches the office blackout)
-    rol::SetAllOff();
     // group 285: powerdown + stop office loops
     g_audio.Stop(Snd::COLD_PRESC); g_audio.Stop(Snd::BUZZ_FAN);
     g_audio.Stop(Snd::BALLAST_HUM); g_audio.Stop(Snd::ROBOT_VOICE);
@@ -918,7 +870,6 @@ void OnPowerOut(){
     s_phonePlaying=false;
     g_audio.Play(&g_pak, Snd::POWERDOWN, false, 1.0f);
     // v2.37: dry fading crackle on the high-freq motor at the power cut
-    RumbleKick(0, 26000, 0.6f);
     // group 271/286: dark ambient drone (ambience2) alongside the music box
     g_audio.Play(&g_pak, Snd::AMBIENCE2, true, 0.5f);
     s_faceStatePrev = 0;   // v2.22: reset the "Active 2" face-sound cycle
@@ -943,7 +894,6 @@ void OnPowerOutBlack(){ g_audio.Stop(Snd::BUZZ_FAN); }
 void OnNightComplete(i32 night){
     printf("\n6 AM -- Night %d Complete!\n",night);
     // v2.97: survived — hand the Ring of Light back to the dash default
-    rol::RestoreDefault();
     g_audio.StopAll();
     // chimes start immediately (frame "next day" group 1); the kids cheer
     // fires on the roll-landing edge in main (v2.7.13)
@@ -974,7 +924,6 @@ void OnGameOver(){
     printf("--- GAME OVER ---\n");
     // v2.97: scare is over — ring back to the dash default before the
     // game-over static / menu return
-    rol::RestoreDefault();
     g_audio.StopAll();
     g_audio.Play(&g_pak, Snd::STATIC2, true, 0.6f);
 }
@@ -1008,7 +957,6 @@ void OnCameraChange(CameraId cam, int reason){
 void OnDoorChange(DoorSide s,bool c){
     printf("[Door %s: %s]\n",s==DOOR_LEFT?"Left":"Right",c?"CLOSED":"OPEN");
     // v2.37: dull heavy left-motor push when the door lands (close only)
-    if (c) RumbleKick(18000, 0, 0.15f);
     // v2.53: door motor (SFXBible_12478, ch4) plays on BOTH close (g96/100)
     // and open (g102-105) — the port used to slam close-only.
     g_audio.Play(&g_pak, Snd::DOOR_SLAM, false, 1.0f);
@@ -1081,7 +1029,6 @@ void OnFoxyDoorBang(f32 p){
     // penalty moment), + diagnostics: bang # (power drain 10+50*(n-1)
     // tenths -> n = (p-1)/5) and the right-door state — tells the "scare
     // plays every ~3 bangs" report apart from "door was closed".
-    RumbleKick(30000, 0, 0.15f);
     int bangIdx = (int)((p - 1.0f) / 5.0f) + 1;
     if (bangIdx < 1) bangIdx = 1;
     const bool doorClosed = g_gameRef ? g_gameRef->GetDoors().IsDoorClosed(DOOR_RIGHT) : false;
@@ -1818,25 +1765,6 @@ int main(int argc, char* argv[]){
             }
             // FNAF1 was chosen in the selector: fall through to its flow
         }
-
-        // v2.130: the SMC Ring of Light starts with FNAF1 — the DECISIVE
-        // diagnostic (the ring cycles GREEN -> ORANGE -> RED -> dark with
-        // the exact Lightshow Sleep() pattern). It runs HERE, after the
-        // boot selector and the pak load, so the selector itself stays
-        // untouched by the LED test and the other modules never drive the
-        // ring. If the ring shows this, HalSendSMCMessage works in this XEX
-        // and any missing in-game effect is game-logic timing (the debug
-        // console reports every real write from now on). If it does NOT,
-        // the SMC path itself is dead in this XEX.
-        {
-            static bool s_rolStarted = false;
-            if (!s_rolStarted) {
-                s_rolStarted = true;
-                rol::SetDebugSink(RolDebugSink);
-                rol::RoLSelfTest();
-            }
-        }
-
         // ---------------- PERSPECTIVE TUNER (v2.7.11) ----------------
         // L3+R3 together toggles the tuner (works in every state -- the
         // stick buttons are unused by the game itself). Exiting dumps the
@@ -1900,22 +1828,6 @@ int main(int argc, char* argv[]){
         game.TickDoors(1.0f/60.0f);   // v2.22: door slide (visual, 60 Hz)
         g_audio.Tick();
         g_ach.Tick(1.0f/60.0f);     // v2.14: achievement toast timer
-        TickRumble(1.0f/60.0f);     // v2.37: pad rumble envelope (decay + XInputSetState)
-        rol::Tick(1.0f/60.0f);      // v2.97: flush deferred SMC Ring of Light sends
-        // v2.97: the ring MIRRORS THE GAME STATE every frame. A swallowed
-        // one-shot send can no longer leave it stale: the dedup byte inside
-        // RoL makes unchanged re-asserts free, so JUMPSCARE keeps the whole
-        // ring RED from the scare's first frame (onJumpscare kicks it in the
-        // same logic tick), POWER_OUT keeps it dark, and 6 AM / Game Over /
-        // menus hold the dash default. Gameplay battery stays callback-driven
-        // (OnPowerUpdate). Quitting via the GUIDE button is handled by the
-        // app's own guide handler (v2.77) -> ExitToDashboard() -> ring back.
-        if (state == GAME_STATE_JUMPSCARE)          rol::SetSolid(rol::Q_RED);
-        else if (state == GAME_STATE_POWER_OUT)     rol::SetAllOff();
-        else if (state == GAME_STATE_NIGHT_COMPLETE ||
-                 state == GAME_STATE_GAME_OVER ||
-                 state == GAME_STATE_MENU ||
-                 state == GAME_STATE_DISCLAIMER)    rol::RestoreDefault();
         TickFade(state, 1.0f/60.0f);  // v2.15: advance any running fade (may change `state`)
         if (!paused && g_goldenScareT >= 0.0f) {          // v2.17: scare flash timer
             g_goldenScareT += 1.0f/60.0f;
@@ -2510,7 +2422,6 @@ int main(int argc, char* argv[]){
             // since the poster/nose is an office object.
             if(gi.yToggle && !game.GetCameras().IsMonitorUp()){
                 g_audio.Play(&g_pak, Snd::PARTY_FAVOR, false, 0.9f);
-                RumbleKick(0, 12000, 0.05f);   // v2.37: nose honk — micro right-motor click
             }
             if(gi.pause){
                 if(s_phonePlaying){ for(int v=0;v<5;++v) g_audio.Stop(Snd::VOICEOVER[v]); s_phonePlaying=false; }
