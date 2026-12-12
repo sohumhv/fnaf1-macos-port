@@ -1684,6 +1684,10 @@ int main(int argc, char* argv[]){
             if (scare && strcmp(scare, "powerout") == 0) game.DebugTriggerPowerOut();
             if (scare && strcmp(scare, "sixam") == 0) game.DebugForceNightComplete();
             if (scare && strcmp(scare, "foxy3") == 0) game.DebugSetFoxyStage(FOXY_STAGE_3);
+            if (scare && strcmp(scare, "foxy3door") == 0) {   // lurking Foxy, left door shut
+                game.DebugSetFoxyStage(FOXY_STAGE_3);
+                game.ToggleDoor(DOOR_LEFT);
+            }
             if (scare && strcmp(scare, "golden") == 0) DebugSpawnGoldenFreddy();
         }
         bool devToggled = false;   // v2.17: Start+B fired this frame (swallow it)
