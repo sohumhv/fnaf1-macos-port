@@ -204,6 +204,8 @@ private:
     CfAnimTimer m_static;   // static noise cycle (loop, 8 frames)
     f32  m_lookDir;         // left stick X (-1..1)
     f32  m_panX;            // office pan window offset 0..320
+    f32  m_cardStart;       // night card: when its blip flash began
+    f32  m_cardLast;        // night card: last time it was drawn
     i32  m_camHighlight;    // v2.62: pre-selected cam (CameraId) or -1
 
     // tiny cache: last 64 lookups
