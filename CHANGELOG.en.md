@@ -3,6 +3,14 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.187 — macOS mouse controls
+
+- The mouse plays the game as in the original: edge hover pans the office, the
+  door and light buttons, monitor bar, camera map, mute call, title rows and
+  Customize arrows work, and a click skips the warning and the newspaper.
+- Button areas follow the drawn panels; the original's click objects sit higher.
+- Playtest: `FNAF_MOUSE="STATE:frame:move|click|shot:x:y;..."`.
+
 ## v2.186 — title screen, creepy start, Escape; macOS app
 
 - Title static is drawn additively (ink effect 9), so the Freddy behind it

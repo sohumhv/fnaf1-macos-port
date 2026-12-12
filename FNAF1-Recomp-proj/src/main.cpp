@@ -55,6 +55,7 @@ static void Sleep(unsigned int ms) {
 static bool g_appRunning = true;
 #if defined(FNAF_MACOS)
 static bool g_escapePressed = false;
+#include "MacMouse.h"
 #endif
 
 using namespace fnaf;
@@ -428,6 +429,9 @@ static void PumpPlatformEvents() {
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
             event.key.scancode == SDL_SCANCODE_ESCAPE)
             g_escapePressed = true;
+        int windowW = 0, windowH = 0;
+        SDL_GetWindowSize(g_window, &windowW, &windowH);
+        fnaf::mouse::HandleEvent(event, windowW, windowH);
     }
 }
 #endif
@@ -1603,7 +1607,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.186 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.187 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1638,7 +1642,7 @@ int main(int argc, char* argv[]){
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.186 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.187 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
@@ -1854,6 +1858,52 @@ int main(int argc, char* argv[]){
 #if defined(FNAF_MACOS)
         MacPlaytestInput(gi, state, game, g_custLevels, g_custSel);
         if (!MacPlaytestObserve(state, game)) break;
+        // The mouse drives the same inputs as the keys where it can.
+        const mouse::Snapshot ms = mouse::Take();
+        bool mouseMonitorFlip = false, mouseMute = false;
+        int mouseCam = -1;
+        static bool barArmed = false;
+        if (state != GAME_STATE_PLAYING) barArmed = false;
+        if (!g_devMode && !g_browserMode && !g_achScreen && ms.inside) {
+            if (state == GAME_STATE_DISCLAIMER || state == GAME_STATE_INTRO_AD) {
+                if (ms.clicked) gi.cameraToggle = true;
+            } else if (state == GAME_STATE_MENU && creepyStartFrames < 0) {
+                const int row = mouse::TitleRowAt(ms.x, ms.y);
+                if ((ms.moved || ms.clicked) && menu.SelectMain(row) && ms.clicked)
+                    gi.cameraToggle = true;
+            } else if (state == GAME_STATE_CUSTOMIZE && ms.clicked) {
+                int row = 0, step = 0;
+                if (mouse::CustomArrowAt(ms.x, ms.y, row, step)) {
+                    g_custSel = row;
+                    if (step > 0) gi.cameraRight = true;
+                    else gi.cameraLeft = true;
+                } else if (mouse::CustomStartAt(ms.x, ms.y)) {
+                    gi.cameraToggle = true;
+                }
+            } else if (state == GAME_STATE_PLAYING && !g_tunerMode) {
+                const bool monitorUp = game.GetCameras().IsMonitorUp();
+                mouseMonitorFlip = mouse::MonitorBar(barArmed, ms.x, ms.y);
+                if (ms.clicked) mouseMute = mouse::MuteCallAt(ms.x, ms.y);
+                if (monitorUp) {
+                    if (ms.clicked) mouseCam = mouse::CameraAt(ms.x, ms.y);
+                } else {
+                    // keys and sticks win over a resting pointer
+                    if (gi.lookDir == 0.0f) g_render.AddPan(mouse::PanSpeed(ms.x));
+                    if (ms.clicked && !mouseMute) {
+                        f32 sx = 0.0f, sy = 0.0f;
+                        g_render.ScreenToOffice(ms.x, ms.y, sx, sy);
+                        switch (mouse::OfficeButtonAt(sx, sy)) {
+                            case mouse::OFFICE_LEFT_DOOR:   gi.leftDoorToggle = true; break;
+                            case mouse::OFFICE_RIGHT_DOOR:  gi.rightDoorToggle = true; break;
+                            case mouse::OFFICE_LEFT_LIGHT:  gi.leftLightToggle = true; break;
+                            case mouse::OFFICE_RIGHT_LIGHT: gi.rightLightToggle = true; break;
+                            case mouse::OFFICE_NOSE:        gi.yToggle = true; break;
+                            default: break;
+                        }
+                    }
+                }
+            }
+        }
         // Escape, as in the original: the newspaper skips to the night card;
         // the night card and "creepy start" ignore it; elsewhere it quits.
         if (g_escapePressed) {
@@ -2574,6 +2624,26 @@ int main(int argc, char* argv[]){
                     s_clickCooldown = 10;
                 }
             }
+#if defined(FNAF_MACOS)
+            if (mouseMonitorFlip) {
+                if (game.GetCameras().IsMonitorUp()) game.SetCameraUp(false);
+                else game.ToggleCamera();
+                s_camHighlight = -1;
+            }
+            if (mouseCam >= 0 && game.GetCameras().IsMonitorUp()) {
+                s_camHighlight = mouseCam;
+                if (mouseCam != (int)game.GetCameras().GetCurrentCamera())
+                    game.SwitchCamera((CameraId)mouseCam);
+            }
+            // the button is drawn over the monitor for the whole call, and in
+            // the office only 20-40 s into it
+            if (mouseMute && s_phonePlaying &&
+                (game.GetCameras().IsMonitorUp() ||
+                 (s_phoneT >= 20.0f && s_phoneT < 40.0f))) {
+                for (int v = 0; v < 5; ++v) g_audio.Stop(Snd::VOICEOVER[v]);
+                s_phonePlaying = false; s_phoneMuted = true;
+            }
+#endif
             // v2.62: the official FNAF1 console scheme for the monitor —
             // A raises it; in camera mode the D-pad moves a PRE-SELECTION
             // over the cam strip and A confirms the switch; B exits camera

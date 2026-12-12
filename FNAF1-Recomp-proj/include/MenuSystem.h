@@ -73,6 +73,12 @@ public:
     i32 GetSelectedNight() const { return m_selectedNight; }
     MenuScreen GetScreen() const { return m_screen; }
     i32 GetMainSelection() const { return m_mainSelection; }
+    // mouse hover: select a row, if it is shown
+    bool SelectMain(i32 option) {
+        if (option < 0 || !IsMainOptionEnabled(option)) return false;
+        m_mainSelection = option;
+        return true;
+    }
 
     // For save emulation (placeholder)
     void SetUnlockedNight(i32 night) { m_unlockedNight = night; if(m_unlockedNight<1) m_unlockedNight=1; if(m_unlockedNight>7) m_unlockedNight=7; }

@@ -46,6 +46,10 @@ public:
     // Office view panning (original pans a 1280x720 window across the
     // 1600x720 office frame). dir = -1..1 from the left stick X.
     void SetLookDir(f32 dir);
+    // mouse: pan by pixels, and map a window point into the office scene
+    // (undoes the pan and the perspective bend)
+    void AddPan(f32 px);
+    void ScreenToOffice(f32 x, f32 y, f32& sceneX, f32& sceneY) const;
 
     // --- Screens ---
 
