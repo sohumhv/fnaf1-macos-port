@@ -9,15 +9,15 @@ and sound from a pack that you generate from your own copy of the game.
 or an app bundle that contains it. This project is not affiliated with the
 game's creator or publisher.
 
-It builds on [Sergey004's FNAF1-Recomp-proj](https://github.com/Sergey004/FNAF1-Recomp-proj),
-an Xbox 360 project; see [README.md](README.md). Only FNAF 1 runs on macOS.
+It is derived from an MIT-licensed Xbox 360 recompilation project (see
+[LICENSE](LICENSE) and [README.md](README.md)). Only FNAF 1 runs on macOS.
 
 ## Requirements
 
 - An Apple Silicon Mac (tested on macOS 26)
 - Xcode command line tools, and `brew install cmake sdl3`
 - Python 3 with `numpy` and `Pillow`, for the pack repair step
-- [CTFAK-CPP](https://github.com/Sergey004/ctfak-cpp), to read your copy of
+- CTFAK-CPP, to read your copy of
   the game (see its README for how to build it; tested with commit `ddeb8d1`)
 
 ## 1. Make the asset pack

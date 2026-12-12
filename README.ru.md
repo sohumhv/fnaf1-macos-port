@@ -353,7 +353,7 @@ Backspace — назад, Return — Start (на заставке тоже по�
 
 ## Конвейер ассетов (CTFAK-CPP)
 
-Инструмент: **[ctfak-cpp](https://github.com/Sergey004/ctfak-cpp)** — «чистая»
+Инструмент: **ctfak-cpp** — «чистая»
 переработка на C++ дампера/репакера среды выполнения Clickteam Fusion. Полный
 цикл для любой игры серии:
 
