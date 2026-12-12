@@ -307,6 +307,19 @@ void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
     ++frame;
     if (MacPlaytestFlag("FNAF_KEYTEST")) { RunKeyTest(real, frame); return; }
     RunMouseScript(StateName(state), frame);
+    // FNAF_PAUSE=<frame>: press P at that frame of PLAYING, again 300 frames later
+    if (state == fnaf::GAME_STATE_PLAYING && std::getenv("FNAF_PAUSE")) {
+        const int at = std::atoi(std::getenv("FNAF_PAUSE"));
+        if (frame == at || frame == at + 300) {
+            SDL_Event event;
+            SDL_zero(event);
+            event.type = SDL_EVENT_KEY_DOWN;
+            event.key.scancode = SDL_SCANCODE_P;
+            event.key.down = true;
+            SDL_PushEvent(&event);
+        }
+        if (frame == at + 150) Capture("paused");
+    }
     // FNAF_ESC=<state name>: press Escape 2.5 s into that state
     const char* esc = std::getenv("FNAF_ESC");
     if (esc && frame == 150 && !std::strcmp(esc, StateName(state))) {
