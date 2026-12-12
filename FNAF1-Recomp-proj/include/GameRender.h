@@ -115,7 +115,7 @@ public:
     // v2.14: in-game achievements — full list screen (called from the title
     // menu) and the transient "Achievement Unlocked" toast overlay.
     void RenderAchievements(const Achievements& a);
-    void DrawAchievementToast(const char* name, int gamerscore);
+    void DrawAchievementToast(const char* name);
 
     // v2.17: DEBUG/DEV menu (god mode, night jump, 6AM/power-out/jumpscare
     // triggers, sound test, achievement tools, console toggle, 17-frame list).

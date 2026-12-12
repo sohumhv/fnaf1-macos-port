@@ -18,13 +18,6 @@
 #define FNAF_APP_MODULES_H
 
 #include "AppModule.h"
-#include "FNaF2Module.h"        // v2.167: the per-game adapters
-#include "FNaF3Module.h"
-#include "FNaF4Module.h"
-#include "SLModule.h"
-#include "FNaFWorldModule.h"   // v2.90: FNAF World (own pak/game/render)
-#include "FuryRageModule.h"     // v2.108: Fury's Rage (own pak/game/render)
-#include "FIS2Module.h"         // v2.108: Freddy in Space 2 (own pak/game/render)
 
 namespace fnaf {
 

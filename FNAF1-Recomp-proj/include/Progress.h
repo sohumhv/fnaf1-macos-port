@@ -91,8 +91,6 @@ public:
     // ---- v2.62: the FNAF2 achievement mask (fnaf2_ach.ini) ----
     // bits 0..9 = the FNAF2 add-on slots (spa ids 11..20); kept SEPARATE from
     // the FNAF1 mask so the two games never step on each other.
-    static bool LoadAchieveF2(u32* bits);
-    static bool SaveAchieveF2(u32 bits);
 
     // ---- v2.62: the FNAF2 save ("freddy2", the dump's own INI file) ----
     // Keys mirror the original Ini extension exactly: level (the night the

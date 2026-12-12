@@ -2226,13 +2226,11 @@ int main(int argc, char* argv[]){
             PollTitleXWipe(menu, gi, 1.0f / 60.0f);
 
             MenuAction act = MENU_ACTION_NONE;
-            // v2.14/v2.20: achievements — Y opens the SYSTEM list in the system build
-            // (XShowAchievementsUI); the in-game screen is the Live Safe fallback
-            // (ShowSystemUI() returns false there).
+            // Y opens the in-game achievements screen.
             if(g_achScreen){
                 if(gi.back || gi.yToggle) g_achScreen = false;
             } else {
-                if(gi.yToggle && !g_ach.ShowSystemUI()) g_achScreen = true;
+                if(gi.yToggle) g_achScreen = true;
                 MenuInput mi; mi.up=gi.cameraUp; mi.down=gi.cameraDown; mi.left=gi.cameraLeft; mi.right=gi.cameraRight;
                 mi.confirm=gi.cameraToggle || gi.pause; mi.back=gi.back;   // Return confirms too
                 if(gi.lookDir < -0.5f) mi.left=true;
@@ -2626,7 +2624,7 @@ int main(int argc, char* argv[]){
             }
             // v2.14: achievement-unlocked toast, drawn over any screen
             if(g_ach.HasToast()){
-                g_render.DrawAchievementToast(g_ach.ToastName(), g_ach.ToastGamerscore());
+                g_render.DrawAchievementToast(g_ach.ToastName());
             }
             if(paused) g_render.RenderPauseOverlay();
             DrawFadeOverlay();
