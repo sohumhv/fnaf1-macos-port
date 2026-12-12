@@ -14,7 +14,8 @@ if [ $# -lt 2 ] || [ $# -gt 3 ]; then
 fi
 BIN="$1/fnaf_macos"
 PAK="$2"
-APP="${3:-$HOME/Applications/Five Nights at Freddy's.app}"
+DEFAULT_APP="$HOME/Applications/Five Nights at Freddy's.app"
+APP="${3:-$DEFAULT_APP}"
 [ -x "$BIN" ] || { echo "no binary at $BIN" >&2; exit 1; }
 [ -f "$PAK" ] || { echo "no pak at $PAK" >&2; exit 1; }
 case "$APP" in
