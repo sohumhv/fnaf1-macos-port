@@ -27,11 +27,17 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp -f "$BIN" "$APP/Contents/MacOS/fnaf_macos"
 # SDL_GetBasePath() is Contents/Resources inside a bundle.
 cp -f "$PAK" "$APP/Contents/Resources/fnaf1.pak"
-# ICON_IMAGE: a frame extracted from your own copy of the game (the Freddy
-# close-up Images/499.png works well). Without one the icon is a placeholder.
+# The icon is the one built into your own copy of the game: set GAME_EXE to
+# FiveNightsatFreddys.exe (or ICON_IMAGE to any PNG). Without either, a plain
+# placeholder is drawn.
 ICON="${ICON_IMAGE:-}"
-if [ -z "$ICON" ] && [ -f "/tmp/fnaf1-steam-recomp/Five Nights at Freddys/Images/499.png" ]; then
-    ICON="/tmp/fnaf1-steam-recomp/Five Nights at Freddys/Images/499.png"
+DEFAULT_EXE="$HOME/Documents/Five Nights at Freddy\xe2\x80\x99s - Steam Copy/Five Nights at Freddy\xe2\x80\x99s/FiveNightsatFreddys.exe"
+if [ -z "$ICON" ]; then
+    EXE="${GAME_EXE:-}"
+    if [ -z "$EXE" ] && [ -f "$(printf "$DEFAULT_EXE")" ]; then EXE="$(printf "$DEFAULT_EXE")"; fi
+    if [ -n "$EXE" ] && python3 "$(dirname "$0")/extract_exe_icon.py" "$EXE" "${TMPDIR:-/tmp}/fnaf_exe_icon.png" >/dev/null 2>&1; then
+        ICON="${TMPDIR:-/tmp}/fnaf_exe_icon.png"
+    fi
 fi
 python3 "$(dirname "$0")/make_app_icon.py" "$APP/Contents/Resources/AppIcon.icns" "$ICON"
 cat > "$APP/Contents/Info.plist" <<'PLIST'

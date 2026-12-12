@@ -9,9 +9,10 @@ What changed in the native macOS port, newest first.
 - Escape no longer quits: it pauses and resumes a night (it still skips the
   newspaper). Switching away from the window or minimizing pauses. Quit with
   Cmd+Q or the window's close button.
-- The app gets an icon built at install time from a frame of your own game
-  copy (`ICON_IMAGE`, default the Freddy close-up `Images/499.png`), or a
-  plain placeholder if none is found. No game art is committed.
+- The app icon is the one built into your own copy of the game: the install
+  script extracts it from `FiveNightsatFreddys.exe` (`GAME_EXE`, or the Steam
+  copy in Documents by default) with `tools/extract_exe_icon.py`. A plain
+  placeholder is used if no copy is found. No game art is committed.
 
 ## v2.192 — graphics options, Metal frame pipeline, source cleanup
 
