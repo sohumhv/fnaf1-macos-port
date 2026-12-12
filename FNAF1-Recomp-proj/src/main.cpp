@@ -218,7 +218,7 @@ static bool InitD3D() {
         ShowFatalError("SDL init failed", SDL_GetError());
         return false;
     }
-    g_window = SDL_CreateWindow("Five Nights at Freddy's 1",
+    g_window = SDL_CreateWindow("Five Nights at Freddy's",
                                 SCREEN_W, SCREEN_H,
                                 SDL_WINDOW_METAL |
                                     (hidden ? SDL_WINDOW_HIDDEN : 0));
@@ -1608,7 +1608,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.190 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.191 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1643,7 +1643,7 @@ int main(int argc, char* argv[]){
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.190 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.191 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
@@ -2614,8 +2614,14 @@ int main(int argc, char* argv[]){
             // a door onto an occupant errors (a reopen plays the motor as usual).
             if (s_clickCooldown > 0) s_clickCooldown--;
             const bool inputOk = !game.GetCameras().IsMonitorUp() && s_clickCooldown == 0;
-            const bool jamL = game.GetAI().IsAnimatronicAtDoor(ANIM_BONNIE, DOOR_LEFT);
-            const bool jamR = game.GetAI().IsAnimatronicAtDoor(ANIM_CHICA, DOOR_RIGHT);
+            // v2.191 fix: the dump's error click (g97/g101/g107/g109) fires
+            // while Bonnie/Chica overlap "got you left/right" — the pose AFTER
+            // they have entered the office — never at "ready to attack"
+            // (the doorway, g214/g215). Standing at the doorway the door can
+            // still be shut on them; that is the whole game. Entry ends in
+            // the jumpscare state, so nothing jams while PLAYING.
+            const bool jamL = game.GetAI().GetAnimatronic(ANIM_BONNIE).currentRoom == ROOM_OFFICE;
+            const bool jamR = game.GetAI().GetAnimatronic(ANIM_CHICA).currentRoom == ROOM_OFFICE;
             if (g_devAnalogDoor) {
                 if (!jamL) game.SetDoorAmount(DOOR_LEFT,  gi.leftDoorAxis);
                 if (!jamR) game.SetDoorAmount(DOOR_RIGHT, gi.rightDoorAxis);

@@ -3,7 +3,7 @@
 #
 #   tools/make_macos_app.sh <build dir> <fnaf1.pak> [app path]
 #
-# The default app path is ~/Applications/FNAF1.app. The app holds your game
+# The default app path is ~/Applications/Five Nights at Freddy's.app. The app holds your game
 # data, so keep it on your own machine. It uses the SDL3 library the binary
 # was linked against.
 set -eu
@@ -14,7 +14,7 @@ if [ $# -lt 2 ] || [ $# -gt 3 ]; then
 fi
 BIN="$1/fnaf_macos"
 PAK="$2"
-APP="${3:-$HOME/Applications/FNAF1.app}"
+APP="${3:-$HOME/Applications/Five Nights at Freddy's.app}"
 [ -x "$BIN" ] || { echo "no binary at $BIN" >&2; exit 1; }
 [ -f "$PAK" ] || { echo "no pak at $PAK" >&2; exit 1; }
 case "$APP" in
@@ -33,9 +33,10 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <dict>
     <key>CFBundleExecutable</key><string>fnaf_macos</string>
     <key>CFBundleIdentifier</key><string>local.fnaf1recomp</string>
-    <key>CFBundleName</key><string>FNAF1</string>
+    <key>CFBundleName</key><string>Five Nights at Freddy's</string>
+    <key>CFBundleDisplayName</key><string>Five Nights at Freddy's</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>2.190</string>
+    <key>CFBundleShortVersionString</key><string>2.191</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>

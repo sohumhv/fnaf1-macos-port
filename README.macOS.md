@@ -1,4 +1,4 @@
-# Five Nights at Freddy's 1 — native macOS port
+# Five Nights at Freddy's — native macOS port
 
 An unofficial, native Apple Silicon (arm64) build of the first game, using
 CMake, SDL3 and Metal. It reimplements the game's logic in C++ and reads art
@@ -48,7 +48,7 @@ ctest --test-dir build --output-on-failure
 
 ## 3. Install and run
 
-This makes `~/Applications/FNAF1.app` with your pack inside it:
+This makes `~/Applications/Five Nights at Freddy's.app` with your pack inside it:
 
 ```sh
 FNAF1-Recomp-proj/tools/make_macos_app.sh build /path/to/fnaf1.pak

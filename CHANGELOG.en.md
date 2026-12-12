@@ -3,6 +3,19 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.191 — the door no longer jams when Bonnie or Chica reach the doorway
+
+- Bug (macOS and all platforms): the close-door button played the error click
+  and did nothing whenever Bonnie stood at the left doorway or Chica at the
+  right one, so a door could not be shut on them. The dump's error click
+  (groups 97/101/107/109) fires only while they overlap "got you left/right",
+  the pose after they are inside the office; the doorway is "ready to attack"
+  (groups 214/215), where closing the door sends them back. Now only an
+  occupant of the office jams the buttons.
+- macOS: the window, the app bundle and the installer use the name
+  "Five Nights at Freddy's" (the app installs as
+  `~/Applications/Five Nights at Freddy's.app`). Save names are unchanged.
+
 ## v2.190 — monitor reopens on its last camera; pause (macOS)
 
 - The monitor reopens on the camera it was left on (1A at the start of a
