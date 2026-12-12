@@ -8,14 +8,6 @@
 
 #include "Types.h"
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-#include <xtl.h>
-typedef D3DDevice D3DDeviceX;
-typedef D3DTexture D3DTextureX;
-#else
-struct IDirect3DDevice9; typedef IDirect3DDevice9 D3DDeviceX;
-struct IDirect3DTexture9; typedef IDirect3DTexture9 D3DTextureX;
-#endif
 
 namespace fnaf {
 

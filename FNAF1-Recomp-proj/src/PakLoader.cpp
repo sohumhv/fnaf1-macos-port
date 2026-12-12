@@ -11,11 +11,6 @@
                         // crash was exactly that). Every allocation below is
                         // nothrow and checked.
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-#include <xtl.h>
-#include <d3d9.h>
-#include <xgraphics.h>   // XGGetGpuFormat, XGTileTextureLevel
-#elif defined(FNAF_MACOS)
 #include "MacMetalContext.h"
 #include <pthread.h>
 
@@ -41,75 +36,9 @@ static int SetEvent(HANDLE)
 {
     return 0;
 }
-#endif
 
 namespace fnaf {
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-// ------------------------------------------------------------------
-//  v2.3: DXT byte-order conversion (pak layout -> Xenos GPU layout)
-//
-//  Official XDK references:
-//   * "Big-Endian vs. Little-Endian" (XDK docs): resources authored on
-//     PC are little-endian and need a swap to be consumed by the 360;
-//     DXT textures use GPUENDIAN_8IN16, i.e. an 8-in-16 swap -- ADJACENT
-//     BYTE PAIRS, not whole words ("abcdefgh" -> "badcfehg").
-//   * "Xbox 360 Texture and Render Target Layouts" (ATG white paper):
-//     a DXT5A block stored on the 360 is "80 82 ..." with Anchor0=0x82
-//     and Anchor1=0x80 -- i.e. the SECOND anchor byte comes first in
-//     memory, exactly what an 8-in-16 swap of the PC layout produces.
-//   * XDK d3d9types.h: D3DFMT_DXT1/DXT4/5 are defined with
-//     GPUENDIAN_8IN16; D3DFMT_A8R8G8B8 with GPUENDIAN_8IN32.
-//
-//  The pak was built with "whole-word big-endian" DXT fields, which is
-//  a DIFFERENT permutation from the 8-in-16 swap the GPU expects:
-//
-//                      PC/LE bytes       pak (BE words)    GPU (8-in-16)
-//    DXT5 anchors      a0 a1             a0 a1             a1 a0
-//    DXT5 alpha idx    i0..i5            i5..i0 (reverse)  i1 i0 i3 i2 i5 i4
-//    DXT* color u16s   lo hi             hi lo             hi lo        (same)
-//    DXT* color idx    i0 i1 i2 i3       i3 i2 i1 i0       i1 i0 i3 i2
-//
-//  ConvertBlock converts each pak block into the GPU layout in place.
-// ------------------------------------------------------------------
-
-static void ConvertDxt1Block(u8* b)
-{
-    // bytes 0..3: color endpoints (u16 BE == 8-in-16 form) -- unchanged.
-    // bytes 4..7: pak [i3 i2 i1 i0] -> GPU [i1 i0 i3 i2].
-    u8 t;
-    t = b[4]; b[4] = b[6]; b[6] = t;   // swap 16-bit halves
-    t = b[5]; b[5] = b[7]; b[7] = t;
-}
-
-static void ConvertDxt5Block(u8* b)
-{
-    // bytes 0..1: alpha anchors, pak [a0 a1] -> GPU [a1 a0].
-    u8 t = b[0]; b[0] = b[1]; b[1] = t;
-    // bytes 2..7: alpha indices, pak [i5 i4 i3 i2 i1 i0] ->
-    //             GPU [i1 i0 i3 i2 i5 i4].
-    u8 tmp[6];
-    for (int k = 0; k < 6; ++k) tmp[k] = b[2 + k];       // i5 i4 i3 i2 i1 i0
-    b[2] = tmp[4]; b[3] = tmp[5];                        // i1 i0
-    b[4] = tmp[2]; b[5] = tmp[3];                        // i3 i2
-    b[6] = tmp[0]; b[7] = tmp[1];                        // i5 i4
-    // bytes 8..11: color endpoints -- unchanged.
-    // bytes 12..15: color indices, same permutation as DXT1.
-    t = b[12]; b[12] = b[14]; b[14] = t;
-    t = b[13]; b[13] = b[15]; b[15] = t;
-}
-
-// Convert a whole pak DXT image (rows of blocks, tightly packed) from the
-// pak's big-endian-word encoding to the GPU's 8-in-16 layout.
-static void ConvertDxtPakToGpu(u8* data, u32 sizeBytes, bool dxt5)
-{
-    const u32 block = dxt5 ? 16u : 8u;
-    for (u32 off = 0; off + block <= sizeBytes; off += block) {
-        if (dxt5) ConvertDxt5Block(data + off);
-        else      ConvertDxt1Block(data + off);
-    }
-}
-#endif
 
 PakLoader::PakLoader()
     : m_device(0)
@@ -411,31 +340,7 @@ void PakLoader::NormalizeSounds() {
         s.format = 0;
     }
 
-    // ---- pass 4: final byte order for the Xbox 360 ----------------------
-    // XDK doc "Audio Data and Endianness" (audio_overview_xaudio2_
-    // endianness.htm): "On Xbox 360, PCM audio whose WAVEFORMATEX format
-    // contains a wBitsPerSample value of 16 or 32 should byte-swap its
-    // audio data. If wBitsPerSample is 16, each pair of bytes in the audio
-    // data should be exchanged." The 360 XAudio2 mixes on the big-endian
-    // PPC and does no conversion of its own — feeding it the PC-convention
-    // little-endian PCM16 produced by passes 1-3 plays as pure noise
-    // (exactly the "noise is still there" report from the console build).
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-    for (int i = 0; i < m_numSounds; ++i) {
-        PakLoadedSound& s = m_sounds[i];
-        if (s.format != 0 || s.bits != 16) continue;
-        if (!s.data || s.dataSize < 2) continue;
-        SndSwap16InPlace(s.data, s.dataSize);
-    }
-#endif
-
-    // v2.7.4: name the normalization target in the log so the running XEX
-    // is diagnosable from the console output alone
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-    const char* sndTarget = "BE(360)";
-#else
     const char* sndTarget = "LE(host)";
-#endif
     printf("PakLoader: sounds normalized (riff=%d swapped=%d 8bit=%d, vote %d/%d, target %s)\n",
            m_sndRiff, m_sndSwapped, m_snd8bit, voteSwap, voteNative, sndTarget);
 }
@@ -453,27 +358,13 @@ u32 PakLoader::LoadBE32(const u8* p)
 void PakLoader::Unload()
 {
     // v2.29: stop the streaming preload worker first
-#if !defined(FNAF_MACOS)
-    if (m_thread || m_wakeEvent) {
-        m_quit = true;
-        if (m_wakeEvent) SetEvent((HANDLE)m_wakeEvent);
-        if (m_thread) { WaitForSingleObject((HANDLE)m_thread, 2000); CloseHandle((HANDLE)m_thread); }
-        if (m_wakeEvent) CloseHandle((HANDLE)m_wakeEvent);
-        m_thread = 0; m_wakeEvent = 0;
-    }
-#else
     (void)m_thread;
-#endif
     if (m_cs) { DeleteCriticalSection((CRITICAL_SECTION*)m_cs); delete (CRITICAL_SECTION*)m_cs; m_cs = 0; }
     if (m_loadCs) { DeleteCriticalSection((CRITICAL_SECTION*)m_loadCs); delete (CRITICAL_SECTION*)m_loadCs; m_loadCs = 0; }
     if (m_textures) {
         for (int i = 0; i < m_numTextures; ++i) {
             if (m_textures[i].texture) {
-#if defined(FNAF_MACOS)
                 MacMetalReleaseTexture(m_textures[i].texture);
-#else
-                ((IDirect3DTexture9*)m_textures[i].texture)->Release();
-#endif
                 m_textures[i].texture = 0;
             }
         }
@@ -516,79 +407,12 @@ void PakLoader::Unload()
 void PakLoader::UploadTexture(int idx, const u8* blob)
 {
     PakLoadedTexture& t = m_textures[idx];
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-    const u32 fmt = t.format;
-    const u32 alignW = t.alignedWidth;
-    const u32 alignH = t.alignedHeight;
-    const u32 dataSize = t.dataSize;
-
-    D3DFORMAT d3dFmt = D3DFMT_A8R8G8B8;
-    if (fmt == 0) d3dFmt = D3DFMT_DXT1;
-    else if (fmt == 2) d3dFmt = D3DFMT_DXT5;
-    else if (fmt == 3) d3dFmt = D3DFMT_A8R8G8B8;
-
-    // v2.3: Xenos textures created with D3DFMT_DXT1/DXT5/A8R8G8B8 are
-    // TILED. LockRect hands out the raw tiled bits -- a raw memcpy of
-    // linear pak data produced garbled pixels. The XDK utility
-    // XGTileTextureLevel swizzles a linear source image into the locked
-    // (tiled) level, handling packed miptails and block formats.
-    // v2.3 also converts each DXT block from the pak's big-endian-word
-    // encoding into the GPU's 8-in-16 layout (see the block comment at
-    // the top of this file and docs/XDK_NOTES.md section 8); without it
-    // DXT alpha anchors and texel indices decode wrong (garbled art).
-    IDirect3DTexture9* tex = 0;
-    // v2.3: the pool parameter is documented as "Unused; use 0" on Xbox 360.
-    // (D3DPOOL)0 -- MSVC has no implicit int->enum conversion.
-    HRESULT hr = ((D3DDevice*)m_device)->CreateTexture(alignW, alignH, 1, 0, d3dFmt, (D3DPOOL)0, &tex, NULL);
-    t.texture = (void*)tex;
-    if (SUCCEEDED(hr) && tex) {
-        D3DLOCKED_RECT lr;
-        if (SUCCEEDED(tex->LockRect(0, &lr, NULL, 0))) {
-            const u8* src = blob;
-            // Source stride: one BLOCK row for the compressed formats
-            // (tiled addressing runs in texel/block units, see
-            // XGAddress2DTiledOffset), one pixel row for ARGB.
-            UINT srcRowPitch;
-            switch (d3dFmt) {
-                case D3DFMT_DXT1: srcRowPitch = (alignW / 4) * 8;  break; // 4 bpp
-                case D3DFMT_DXT5: srcRowPitch = (alignW / 4) * 16; break; // 8 bpp
-                default:          srcRowPitch = alignW * 4;        break; // 32 bpp
-            }
-
-            // v2.3: convert pak DXT blocks from big-endian-word layout
-            // to the GPU's 8-in-16 layout first (see the block comment
-            // above ConvertDxt1Block). XGTileTextureLevel copies bytes
-            // verbatim -- it does not do any endian fix-up.
-            const bool isDxt5 = (d3dFmt == D3DFMT_DXT5);
-            bool isDxt  = (d3dFmt == D3DFMT_DXT1 || isDxt5);
-            u8* conv = 0;
-            if (isDxt && dataSize > 0 && dataSize <= 64u * 1024u * 1024u) {
-                conv = new (std::nothrow) u8[dataSize];
-                if (conv) {
-                    memcpy(conv, src, dataSize);
-                    ConvertDxtPakToGpu(conv, dataSize, isDxt5);
-                    src = conv;
-                } else {
-                    // OOM: fall back to the unconverted blob (the texture
-                    // renders garbled instead of taking the process down).
-                    isDxt = false;
-                }
-            }
-
-            XGTileTextureLevel(alignW, alignH, 0, XGGetGpuFormat(d3dFmt), 0,
-                               lr.pBits, NULL, src, srcRowPitch, NULL);
-            delete[] conv;
-            tex->UnlockRect(0);
-        }
-    }
-#elif defined(FNAF_MACOS)
     MacMetalContext* context = (MacMetalContext*)m_device;
     t.texture = MacMetalCreateTexture(context, t.alignedWidth, t.alignedHeight,
                                       t.format, blob, t.dataSize);
     if (!t.texture)
         printf("PakLoader: Metal upload failed for '%s' (%ux%u format %u, %u bytes)\n",
                t.name, t.alignedWidth, t.alignedHeight, t.format, t.dataSize);
-#endif
     t.gpuReady = true;
 }
 
@@ -738,14 +562,8 @@ bool PakLoader::ReadAt(u32 off, u32 size, u8* dst)
 {
     if (!m_file || !dst) return false;
     if (size == 0) return true;
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-    if (m_cs) EnterCriticalSection((CRITICAL_SECTION*)m_cs);   // recursive: safe under Ensure*
-#endif
     const bool ok = (fseek((FILE*)m_file, (long)off, SEEK_SET) == 0) &&
                     (fread(dst, 1, size, (FILE*)m_file) == size);
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-    if (m_cs) LeaveCriticalSection((CRITICAL_SECTION*)m_cs);
-#endif
     return ok;
 }
 
@@ -798,12 +616,6 @@ void PakLoader::NormalizeOne(int idx)
     }
     s.format = 0;
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-    // XDK "Audio Data and Endianness": the 360 XAudio2 mixes BE — same
-    // final swap as the eager path (see NormalizeSounds pass 4).
-    if (s.format == 0 && s.bits == 16 && s.data && s.dataSize >= 2)
-        SndSwap16InPlace(s.data, s.dataSize);
-#endif
 }
 
 // Choose mid-size 16-bit sounds for the load-time mini-vote.
@@ -897,147 +709,10 @@ void PakLoader::EnsureSoundLoaded(int idx)
 
 bool PakLoader::LoadStreaming(const char* pakPath, void* device)
 {
-#if defined(FNAF_MACOS)
     (void)pakPath;
     (void)device;
     printf("PakLoader: streaming is unavailable on the macOS FNAF1 target\n");
     return false;
-#else
-    if (!pakPath || !device) return false;
-    Unload();
-    m_device = device;
-    m_streaming = true;
-
-    FILE* f = fopen(pakPath, "rb");
-    if (!f) { m_streaming = false; return false; }
-    m_file = f;
-    fseek(f, 0, SEEK_END);
-    long sz = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (sz <= 0) { Unload(); return false; }
-    m_pakSize = (u32)sz;
-
-    // ---- header ----
-    u8 hdr[32];
-    if (!ReadAt(0, 32, hdr) || LoadBE32(hdr) != 0x464E4146) { Unload(); return false; }
-    const u32 numTex = LoadBE32(hdr + 8);
-    const u32 numSnd = LoadBE32(hdr + 12);
-    const u32 stringsOffset = LoadBE32(hdr + 24);
-    const u32 dataOffset    = LoadBE32(hdr + 28);
-    // v2: the pak version decides the sound-table layout (v2 adds the
-    // bit-depth word per sound) — same rule as the eager loader.
-    m_pakVersion = LoadBE32(hdr + 4);
-    if (numTex > 100000 || numSnd > 100000 ||
-        stringsOffset >= dataOffset || dataOffset > m_pakSize) { Unload(); return false; }
-
-    // ---- resident region: header + tex table + snd table + name pool ----
-    m_pakData = new (std::nothrow) u8[dataOffset];
-    if (!m_pakData) { Unload(); return false; }
-    if (!ReadAt(0, dataOffset, m_pakData)) { Unload(); return false; }
-
-    m_numTextures = (int)numTex;
-    m_numSounds = (int)numSnd;
-    if (m_numTextures > 0) {
-        m_textures = new (std::nothrow) PakLoadedTexture[m_numTextures];
-        if (!m_textures) { Unload(); return false; }
-        memset(m_textures, 0, sizeof(PakLoadedTexture) * m_numTextures);
-    }
-    if (m_numSounds   > 0) {
-        m_sounds   = new (std::nothrow) PakLoadedSound[m_numSounds];
-        if (!m_sounds) { Unload(); return false; }
-        memset(m_sounds,   0, sizeof(PakLoadedSound)   * m_numSounds);
-    }
-
-    const u8* p = m_pakData + 32;
-    for (int i = 0; i < m_numTextures; ++i) {
-        const u32 nameOff  = LoadBE32(p); p += 4;
-        const u32 dataOff  = LoadBE32(p); p += 4;
-        const u32 dataSize = LoadBE32(p); p += 4;
-        const u32 fmt      = LoadBE32(p); p += 4;
-        const u32 origW    = LoadBE32(p); p += 4;
-        const u32 origH    = LoadBE32(p); p += 4;
-        const u32 alignW   = LoadBE32(p); p += 4;
-        const u32 alignH   = LoadBE32(p); p += 4;
-        p += 4; // mip unused
-        const char* nameStr = (const char*)(m_pakData + nameOff);
-        strncpy(m_textures[i].name, nameStr, 63);
-        m_textures[i].name[63] = '\0';
-        m_textures[i].origWidth = origW;
-        m_textures[i].origHeight = origH;
-        m_textures[i].alignedWidth = alignW;
-        m_textures[i].alignedHeight = alignH;
-        m_textures[i].format = fmt;
-        m_textures[i].fileOff = dataOff;
-        m_textures[i].dataSize = dataSize;
-        m_textures[i].gpuReady = false;      // lazy: uploaded on first use
-    }
-    BuildTextureHash();     // v2.102: name -> index table (built once)
-    for (int i = 0; i < m_numSounds; ++i) {
-        const u32 nameOff = LoadBE32(p); p += 4;
-        const u32 dataOff = LoadBE32(p); p += 4;
-        const u32 dataSize = LoadBE32(p); p += 4;
-        const u32 fmt  = LoadBE32(p); p += 4;
-        const u32 sr   = LoadBE32(p); p += 4;
-        const u32 ch   = LoadBE32(p); p += 4;
-        u32 bits = 16;
-        if (m_pakVersion >= 2) {
-            bits = LoadBE32(p); p += 4;  // v2: bit depth
-        }
-        p += 4 * 2; // loop points unused
-        const char* nameStr = (const char*)(m_pakData + nameOff);
-        strncpy(m_sounds[i].name, nameStr, 63);
-        m_sounds[i].name[63] = '\0';
-        m_sounds[i].data = 0;                // lazy: read on first FindSound/Play
-        m_sounds[i].dataSize = dataSize;
-        m_sounds[i].format = 1;              // until loaded+normalized
-        m_sounds[i].sampleRate = sr;
-        m_sounds[i].channels = ch;
-        m_sounds[i].bits = bits;  // v2: bit depth from pak
-        m_sounds[i].fileOff = dataOff;
-        m_sounds[i].resident = false;
-        m_sounds[i].pakFmt = fmt;
-    }
-
-    // ---- pak-wide PCM byte-order mini-vote (same probe as the eager
-    // path, but only a 4 KB window of a few mid-size sounds is read) ----
-    PickVoteCandidates();
-    int voteSwap = 0, voteNative = 0;
-    for (int v = 0; v < m_voteCount; ++v) {
-        const int i = m_voteIdx[v];
-        u32 win = m_sounds[i].dataSize;
-        if (win > 4096) win = 4096;
-        u8* winBuf = new (std::nothrow) u8[win];
-        if (winBuf && ReadAt(m_sounds[i].fileOff, win, winBuf)) {
-            const int r = SndPcmByteOrderVote(winBuf, win, 16); // vote sounds are 16-bit
-            if (r > 0) ++voteSwap;
-            else if (r == 0) ++voteNative;
-        }
-        delete[] winBuf;
-    }
-    m_swapAll = (voteSwap > voteNative) && voteSwap > 0;
-
-    const char* sndTarget = "BE(360)";
-    printf("PakLoader: STREAMING '%s' (%.1f MB on disk, %d KB resident; %d tex lazy, %d snd lazy; vote %d/%d, target %s)\n",
-           pakPath, (double)m_pakSize / (1024.0 * 1024.0),
-           (int)(dataOffset / 1024), m_numTextures, m_numSounds,
-           voteSwap, voteNative, sndTarget);
-
-    // ---- background preload worker ----
-    m_cs = new (std::nothrow) CRITICAL_SECTION;
-    InitializeCriticalSection((CRITICAL_SECTION*)m_cs);
-    // v2.81: the ensure serialization CS — the render thread (FindTexture/
-    // FindSound) and the worker must never load the SAME blob concurrently.
-    m_loadCs = new (std::nothrow) CRITICAL_SECTION;
-    InitializeCriticalSection((CRITICAL_SECTION*)m_loadCs);
-    m_wakeEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
-    m_qHead = m_qTail = 0;
-    m_sQHead = m_sQTail = 0;
-    m_quit = false;
-    m_thread = CreateThread(NULL, 0,
-                            (LPTHREAD_START_ROUTINE)&PakLoader::PreloadThreadStatic,
-                            this, 0, NULL);
-    return true;
-#endif
 }
 
 // XDK worker: waits on the wake event (or 50 ms), drains the texture ring
@@ -1045,89 +720,18 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
 // thread would (serialized by m_loadCs).
 unsigned long PakLoader::PreloadThreadStatic(void* param)
 {
-#if defined(FNAF_MACOS)
     (void)param;
     return 0;
-#else
-    ((PakLoader*)param)->PreloadThreadRun();
-    return 0;
-#endif
 }
 
 void PakLoader::PreloadThreadRun()
 {
-#if defined(FNAF_MACOS)
     return;
-#else
-    while (!m_quit) {
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-        WaitForSingleObject((HANDLE)m_wakeEvent, 50);
-#endif
-        for (;;) {
-            int idx = -1;
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-            if (m_cs) EnterCriticalSection((CRITICAL_SECTION*)m_cs);
-#endif
-            if (m_qHead != m_qTail) {
-                idx = (int)m_queue[m_qHead % kPreloadQueueCap];
-                m_qHead++;
-            }
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-            if (m_cs) LeaveCriticalSection((CRITICAL_SECTION*)m_cs);
-#endif
-            if (idx < 0) break;
-            EnsureTextureLoaded(idx);
-        }
-        // v2.81: the sound ring — same drain, one blob per pass
-        for (;;) {
-            int idx = -1;
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-            if (m_cs) EnterCriticalSection((CRITICAL_SECTION*)m_cs);
-#endif
-            if (m_sQHead != m_sQTail) {
-                idx = (int)m_sndQueue[m_sQHead % kPreloadQueueCap];
-                m_sQHead++;
-            }
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-            if (m_cs) LeaveCriticalSection((CRITICAL_SECTION*)m_cs);
-#endif
-            if (idx < 0) break;
-            EnsureSoundLoaded(idx);
-        }
-    }
-#endif
 }
 
 void PakLoader::PreloadAsync(const char* const* texNames, int count)
 {
     if (!m_streaming || !texNames || count <= 0) return;
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-    for (int n = 0; n < count; ++n) {
-        if (!texNames[n]) continue;
-        for (int i = 0; i < m_numTextures; ++i) {
-            if (strcmp(m_textures[i].name, texNames[n]) == 0) {
-                if (m_textures[i].gpuReady) break;         // already there
-                if (m_cs) EnterCriticalSection((CRITICAL_SECTION*)m_cs);
-                const int tail = m_qTail;
-                if (tail - m_qHead < kPreloadQueueCap) {
-                    m_queue[tail % kPreloadQueueCap] = i; m_qTail = tail + 1;
-                }
-                if (m_cs) LeaveCriticalSection((CRITICAL_SECTION*)m_cs);
-                if (m_wakeEvent) SetEvent((HANDLE)m_wakeEvent);
-                break;
-            }
-        }
-    }
-    for (int n = 0; n < count; ++n) {
-        if (!texNames[n]) continue;
-        for (int i = 0; i < m_numTextures; ++i) {
-            if (strcmp(m_textures[i].name, texNames[n]) == 0) { EnsureTextureLoaded(i); break; }
-        }
-    }
-#else
-    (void)texNames;
-    (void)count;
-#endif
 }
 
 // v2.78: bulk preload by table position — the room-sorted SL pak's asset

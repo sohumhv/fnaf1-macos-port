@@ -6,23 +6,7 @@
 #include "InputSystem.h"
 #include <cmath>
 
-#if defined(FNAF_MACOS)
 #include <SDL3/SDL.h>
-#else
-#include <xtl.h>
-#ifndef XINPUT_GAMEPAD_X
-#define XINPUT_GAMEPAD_X 0x4000
-#endif
-#ifndef XINPUT_GAMEPAD_BIGBUTTON
-#define XINPUT_GAMEPAD_BIGBUTTON 0x0800
-#endif
-#ifndef XINPUT_GAMEPAD_LEFT_THUMB
-#define XINPUT_GAMEPAD_LEFT_THUMB 0x0040
-#endif
-#ifndef XINPUT_GAMEPAD_RIGHT_THUMB
-#define XINPUT_GAMEPAD_RIGHT_THUMB 0x0080
-#endif
-#endif
 
 namespace fnaf {
 
@@ -115,7 +99,6 @@ void UpdateInputFromSnapshot(GameInput& out, const ControllerSnapshot& state)
     previousButtons = state.buttons;
 }
 
-#if defined(FNAF_MACOS)
 
 static SDL_Gamepad* s_gamepad = 0;
 static SDL_JoystickID s_gamepadId = -1;
@@ -253,51 +236,6 @@ void ShutdownInput()
     }
 }
 
-#else
-
-void UpdateInput(GameInput& out)
-{
-    XINPUT_STATE xinput;
-    ZeroMemory(&xinput, sizeof(xinput));
-    ControllerSnapshot state;
-    if (XInputGetState(0, &xinput) == ERROR_SUCCESS) {
-        state.connected = true;
-        state.leftX = (float)xinput.Gamepad.sThumbLX / 32767.0f;
-        state.leftY = (float)xinput.Gamepad.sThumbLY / 32767.0f;
-        state.rightX = (float)xinput.Gamepad.sThumbRX / 32767.0f;
-        state.rightY = (float)xinput.Gamepad.sThumbRY / 32767.0f;
-        state.leftTrigger = (float)xinput.Gamepad.bLeftTrigger / 255.0f;
-        state.rightTrigger = (float)xinput.Gamepad.bRightTrigger / 255.0f;
-
-        const WORD buttons = xinput.Gamepad.wButtons;
-        if (buttons & XINPUT_GAMEPAD_A) state.buttons |= CONTROLLER_BUTTON_A;
-        if (buttons & XINPUT_GAMEPAD_B) state.buttons |= CONTROLLER_BUTTON_B;
-        if (buttons & XINPUT_GAMEPAD_X) state.buttons |= CONTROLLER_BUTTON_X;
-        if (buttons & XINPUT_GAMEPAD_Y) state.buttons |= CONTROLLER_BUTTON_Y;
-        if (buttons & XINPUT_GAMEPAD_START) state.buttons |= CONTROLLER_BUTTON_START;
-        if (buttons & XINPUT_GAMEPAD_DPAD_UP) state.buttons |= CONTROLLER_BUTTON_DPAD_UP;
-        if (buttons & XINPUT_GAMEPAD_DPAD_DOWN) state.buttons |= CONTROLLER_BUTTON_DPAD_DOWN;
-        if (buttons & XINPUT_GAMEPAD_DPAD_LEFT) state.buttons |= CONTROLLER_BUTTON_DPAD_LEFT;
-        if (buttons & XINPUT_GAMEPAD_DPAD_RIGHT) state.buttons |= CONTROLLER_BUTTON_DPAD_RIGHT;
-        if (buttons & XINPUT_GAMEPAD_LEFT_SHOULDER)
-            state.buttons |= CONTROLLER_BUTTON_LEFT_SHOULDER;
-        if (buttons & XINPUT_GAMEPAD_RIGHT_SHOULDER)
-            state.buttons |= CONTROLLER_BUTTON_RIGHT_SHOULDER;
-        if (buttons & XINPUT_GAMEPAD_LEFT_THUMB)
-            state.buttons |= CONTROLLER_BUTTON_LEFT_STICK;
-        if (buttons & XINPUT_GAMEPAD_RIGHT_THUMB)
-            state.buttons |= CONTROLLER_BUTTON_RIGHT_STICK;
-        if (buttons & XINPUT_GAMEPAD_BIGBUTTON)
-            state.buttons |= CONTROLLER_BUTTON_GUIDE;
-    }
-    UpdateInputFromSnapshot(out, state);
-}
-
-void ShutdownInput()
-{
-}
-
-#endif
 
 MenuInput PollMenuInputFromGameInput(const GameInput& gi)
 {

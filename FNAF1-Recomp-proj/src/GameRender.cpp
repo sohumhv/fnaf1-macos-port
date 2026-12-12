@@ -97,13 +97,6 @@
 #include <math.h>       // cosf — camera feed drift
 #include <cstdlib>
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-#include <xtl.h>
-#include <d3d9.h>
-typedef D3DDevice D3DDeviceX;
-#else
-struct IDirect3DDevice9; typedef IDirect3DDevice9 D3DDeviceX;
-#endif
 
 namespace fnaf {
 

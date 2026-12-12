@@ -15,15 +15,6 @@
 
 #include "Types.h"
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-#include <xtl.h>
-#include <d3d9.h>
-#include <d3dx9.h>
-typedef D3DDevice D3DDeviceX;
-typedef D3DTexture D3DTextureX;
-#elif !defined(FNAF_MACOS)
-#error "Define FNAF_MACOS for the native Metal backend"
-#endif
 
 namespace fnaf {
 

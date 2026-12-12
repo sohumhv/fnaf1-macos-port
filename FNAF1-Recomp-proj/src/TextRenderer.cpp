@@ -19,15 +19,7 @@
 #include <cstring>
 #include <cstdio>
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-#include <xtl.h>
-#include <d3d9.h>
-#include <d3dx9.h>
-#elif defined(FNAF_MACOS)
 #include "MacMetalContext.h"
-#else
-#error "Only Xbox 360 target supported"
-#endif
 
 namespace fnaf {
 
@@ -55,7 +47,6 @@ bool TextRenderer::Init(void* device, SpriteBatch* batch, i32 heightPx)
     m_device = device;
     m_batch  = batch;
 
-#if defined(FNAF_MACOS)
     m_fontTexture = MacMetalCreateTextureFromPng(
         (MacMetalContext*)device,
         FONT_ATLAS_COLS * FONT_ATLAS_CELL * FONT_ATLAS_FACE_COLS,
@@ -66,31 +57,6 @@ bool TextRenderer::Init(void* device, SpriteBatch* batch, i32 heightPx)
         m_batch = 0;
         return false;
     }
-#else
-    // Decode the embedded RGBA PNG atlas into a D3D texture.
-    IDirect3DTexture9* tex = 0;
-    HRESULT hr = D3DXCreateTextureFromFileInMemoryEx(
-        (D3DDeviceX*)device,
-        g_fontAtlasPng,
-        (UINT)FONT_ATLAS_PNG_SIZE,
-        FONT_ATLAS_COLS * FONT_ATLAS_CELL * FONT_ATLAS_FACE_COLS,   // width
-        FONT_ATLAS_ROWS * FONT_ATLAS_CELL *
-            ((FONT_ATLAS_FACES + FONT_ATLAS_FACE_COLS - 1) / FONT_ATLAS_FACE_COLS), // height
-        1,                                   // mip levels
-        0,                                   // usage
-        D3DFMT_A8R8G8B8,                     // keep RGBA
-        (D3DPOOL)0,                        // pool: unused on 360, documented as "use 0"
-        D3DX_FILTER_NONE,                    // 1:1 upload, no resize
-        D3DX_FILTER_NONE,
-        0,                                   // no color key (alpha comes from PNG)
-        NULL, NULL,
-        &tex);
-    if (FAILED(hr) || !tex) {
-        m_batch = 0;
-        return false;
-    }
-    m_fontTexture = tex;
-#endif
 
     m_scale = (float)heightPx / (float)FONT_ATLAS_CELL;
     if (m_scale < 0.5f) m_scale = 0.5f;
@@ -103,11 +69,7 @@ bool TextRenderer::Init(void* device, SpriteBatch* batch, i32 heightPx)
 void TextRenderer::Shutdown()
 {
     if (m_fontTexture) {
-#if defined(FNAF_MACOS)
         MacMetalReleaseTexture(m_fontTexture);
-#else
-        ((IDirect3DTexture9*)m_fontTexture)->Release();
-#endif
         m_fontTexture = 0;
     }
     m_device = 0;

@@ -20,9 +20,7 @@
 #include <cstdlib>    // atoi
 #include <cstddef>   // offsetof
 #include <ctime>      // time/localtime (v2.74: the system date)
-#if defined(FNAF_MACOS)
 #include <SDL3/SDL.h>
-#endif
 #if !defined(FNAF_LIVE_SAFE)
 #include <xtl.h>
 #include <xbox.h>
@@ -331,7 +329,6 @@ static void StorageClose() {
 #else  // FNAF_LIVE_SAFE — local "game:\save\" folder, no Xbox system APIs
 
 static FILE* StorageOpen(const char* file, const char* mode, bool /*create*/) {
-#if defined(FNAF_MACOS)
     char* directory = SDL_GetPrefPath("FNAFRecomp", "FNAFRecomp");
     if (!directory) {
         printf("SAVE: SDL_GetPrefPath failed: %s\n", SDL_GetError());
@@ -341,12 +338,6 @@ static FILE* StorageOpen(const char* file, const char* mode, bool /*create*/) {
     fnaf::Snprintf(path, sizeof(path), "%s%s", directory, file);
     SDL_free(directory);
     return fopen(path, mode);
-#else
-    _mkdir("game:\\save");   // EEXIST/any error ignored
-    char path[160];
-    fnaf::Snprintf(path, sizeof(path), "game:\\save\\%s", file);
-    return fopen(path, mode);
-#endif
 }
 static void StorageClose() { /* nothing mounted to close */ }
 

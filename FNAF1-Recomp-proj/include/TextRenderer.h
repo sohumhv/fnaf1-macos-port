@@ -15,14 +15,6 @@
 #include "Types.h"
 #include "font_atlas.h"   // the mega atlas: the face blocks + the advances
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-#include <xtl.h>
-#include <d3d9.h>
-#include <d3dx9.h>
-typedef D3DDevice D3DDeviceX;
-#elif !defined(FNAF_MACOS)
-#error "Only Xbox 360 target supported"
-#endif
 
 namespace fnaf {
 

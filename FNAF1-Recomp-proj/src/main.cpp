@@ -30,7 +30,6 @@
 #include <ctime>
 #include "DevIni.h"       // v2.111: the dev.ini flag parser
 
-#if defined(FNAF_MACOS)
 #include <SDL3/SDL.h>
 #include "MacMetalContext.h"
 #include "MacPlaytest.h"
@@ -46,34 +45,23 @@ typedef const wchar_t* LPCWSTR;
 static void Sleep(unsigned int ms) {
     if (ms == 16) MacPaceFrame(); else SDL_Delay(ms);
 }
-#else
-#include <xtl.h>
-#include <xinputdefs.h>   // XINPUT_KEYSTROKE / XINPUT_FLAG_KEYBOARD
-#endif
 #include "XdkCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
 #define PlatformSleepMs(ms) Sleep(ms)
 static bool g_appRunning = true;
-#if defined(FNAF_MACOS)
 static bool g_escapePressed = false;
 static bool g_pauseKey = false;      // P pressed, or the window lost focus
 static bool g_focusLost = false;
 static bool g_paused = false;        // the night is paused
 #include "MacMouse.h"
-#endif
 
 using namespace fnaf;
 
 // ============================================================
 //  Platform renderer globals
 // ============================================================
-#if defined(FNAF_MACOS)
 static SDL_Window*       g_window = NULL;
 static MacMetalContext*  g_metalContext = NULL;
 static void*             g_pd3dDevice = NULL;
-#else
-static LPDIRECT3D9       g_pD3D = NULL;
-static LPDIRECT3DDEVICE9 g_pd3dDevice = NULL;
-#endif
 static TextRenderer      g_text;
 static DebugConsole      g_debugConsole;
 static SpriteBatch       g_batch;
@@ -101,13 +89,9 @@ static bool         g_devIniLoaded = false;
 // current directory must not silently configure the game. A missing file
 // is not an error — every flag simply keeps its default.
 static void ReadDevIni() {
-#if defined(FNAF_MACOS)
     static char kPath[1024];
     const char* base = SDL_GetBasePath();
     Snprintf(kPath, sizeof(kPath), "%sdev.ini", base ? base : "./");
-#else
-    static const char* const kPath = "game:\\dev.ini";
-#endif
     FILE* f = fopen(kPath, "rb");
     if (!f) return;
     const char* used = kPath;
@@ -144,28 +128,8 @@ static void RumbleKick(DWORD left, DWORD right, f32 seconds) {
 }
 
 static void TickRumble(f32 dt) {
-#if !defined(FNAF_MACOS)
-    XINPUT_VIBRATION vib;
-    vib.wLeftMotorSpeed  = (WORD)s_rumL;   // DWORD -> WORD (safe: <= 65535 cap)
-    vib.wRightMotorSpeed = (WORD)s_rumR;
-    if (s_rumT > 0.0f) {
-        s_rumT -= dt;
-        if (s_rumT <= 0.0f) {
-            s_rumL = s_rumR = 0;                // dead silence after the kick
-            vib.wLeftMotorSpeed = 0; vib.wRightMotorSpeed = 0;
-        } else {
-            const f32 f = s_rumT / s_rumDur;    // linear decay
-            s_rumL = (DWORD)((f32)s_rumStartL * f);
-            s_rumR = (DWORD)((f32)s_rumStartR * f);
-            vib.wLeftMotorSpeed  = (WORD)s_rumL;
-            vib.wRightMotorSpeed = (WORD)s_rumR;
-        }
-    }
-    XInputSetState(0, &vib);
-#else
     (void)dt;
     s_rumT = 0.0f;
-#endif
 }
 
 // Game reference for callbacks needing state
@@ -208,7 +172,6 @@ static void ShowFatalError(const char* titleA, const char* textA) {
 }
 
 static bool InitD3D() {
-#if defined(FNAF_MACOS)
     // A playtest stays hidden and in the background, so it never takes the
     // screen or keyboard from the person at the Mac (FNAF_VISIBLE=1 shows it).
     const bool hidden = MacPlaytestFlag("FNAF_PLAYTEST") &&
@@ -242,69 +205,12 @@ static bool InitD3D() {
     }
     g_debugConsole.Init(&g_text, 128, 18);
     return true;
-#else
-    g_pD3D = Direct3DCreate9(D3D_SDK_VERSION);
-    if (!g_pD3D) return false;
-
-    // Attempt 1: canonical 1280x720 config. Attempt 2: tolerant fallback
-    // (A8R8G8B8 back buffer, 2 counts, refresh 0). On 360 Windowed=FALSE,
-    // HARDWARE_VERTEXPROCESSING and DISCARD are what every XDK sample uses.
-    struct Config { UINT w, h, count, refresh; D3DFORMAT fmt; };
-    const Config cfgs[2] = {
-        { SCREEN_W, SCREEN_H, 1, 60, D3DFMT_X8R8G8B8 },
-        { SCREEN_W, SCREEN_H, 2, 0,  D3DFMT_A8R8G8B8 },
-    };
-    HRESULT hr = E_FAIL;
-    for (int c = 0; c < 2 && !g_pd3dDevice; ++c) {
-        D3DPRESENT_PARAMETERS d3dpp;
-        ZeroMemory(&d3dpp, sizeof(d3dpp));
-        d3dpp.BackBufferWidth   = cfgs[c].w;
-        d3dpp.BackBufferHeight  = cfgs[c].h;
-        d3dpp.BackBufferFormat  = cfgs[c].fmt;
-        d3dpp.BackBufferCount   = cfgs[c].count;
-        d3dpp.MultiSampleType   = D3DMULTISAMPLE_NONE;
-        d3dpp.SwapEffect        = D3DSWAPEFFECT_DISCARD;
-        // v2.8: depth-stencil DISABLED. The game is pure 2D (Z writes are
-        // never enabled) and the Perspective post-process needs its own
-        // 1280x720 EDRAM render target; back buffer + capture would overflow
-        // the 10MB EDRAM if a full D24S8 depth buffer were also resident.
-        d3dpp.EnableAutoDepthStencil = FALSE;
-        d3dpp.AutoDepthStencilFormat = D3DFMT_UNKNOWN;
-        d3dpp.Windowed = FALSE;
-        d3dpp.hDeviceWindow = NULL;
-        d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
-        d3dpp.FullScreen_RefreshRateInHz = cfgs[c].refresh;
-        hr = g_pD3D->CreateDevice(0, D3DDEVTYPE_HAL, NULL, D3DCREATE_HARDWARE_VERTEXPROCESSING, &d3dpp, &g_pd3dDevice);
-    }
-    if (FAILED(hr) || !g_pd3dDevice) {
-        char msg[128];
-        Snprintf(msg, sizeof(msg), "CreateDevice failed, hr=0x%08X", (unsigned)hr);
-        ShowFatalError("D3D init failed", msg);
-        return false;
-    }
-    // Order matters: the text renderer queues glyphs through the sprite
-    // batch, so the batch must come up first. Any failure is FATAL and
-    // visible: silent init failures were the v2.1 black-screen mode.
-    if (!g_batch.Init(g_pd3dDevice)) {
-        char msg[256];
-        Snprintf(msg, sizeof(msg), "SpriteBatch: %s", g_batch.GetInitError());
-        ShowFatalError("Renderer init failed", msg);
-        return false;
-    }
-    if (!g_text.Init(g_pd3dDevice, &g_batch, 26)) {
-        ShowFatalError("TextRenderer init failed", "font atlas texture creation failed");
-        return false;
-    }
-    g_debugConsole.Init(&g_text, 128, 18);
-    return true;
-#endif
 }
 static void ShutdownD3D() {
     g_audio.Shutdown();
     g_pak.Unload();
     g_batch.Shutdown();
     g_text.Shutdown();
-#if defined(FNAF_MACOS)
     ShutdownInput();
     if (g_metalContext) {
         MacMetalDestroyContext(g_metalContext);
@@ -316,10 +222,6 @@ static void ShutdownD3D() {
         g_window = NULL;
     }
     SDL_Quit();
-#else
-    if (g_pd3dDevice) { g_pd3dDevice->Release(); g_pd3dDevice = NULL; }
-    if (g_pD3D) { g_pD3D->Release(); g_pD3D = NULL; }
-#endif
 }
 
 // Common per-frame frame begin/end -------------------------------------------------
@@ -336,28 +238,12 @@ static u32 ColorForState(GameState state, f32 power) {
 static bool g_devMode  = false;
 static int  g_scottVisionPercent = 0;   // Scott Vision (Experimental), session only
 static bool FrameBegin(u32 clearColor) {
-#if defined(FNAF_MACOS)
     if (!g_pd3dDevice || !g_batch.IsReady()) return false;
     g_batch.Begin(clearColor);
     return true;
-#else
-    if (!g_pd3dDevice) return false;
-    g_pd3dDevice->Clear(0, NULL, D3DCLEAR_TARGET, clearColor, 1.0f, 0);
-    HRESULT hr = g_pd3dDevice->BeginScene();
-    if (SUCCEEDED(hr)) {
-        // reset the sprite queue for this frame; screens just queue quads,
-        // FrameEnd flushes everything in one place
-        g_batch.Begin();
-    }
-    return SUCCEEDED(hr);
-#endif
 }
 static void FrameEnd() {
-#if defined(FNAF_MACOS)
     if (!g_pd3dDevice) return;
-#else
-    if (!g_pd3dDevice) return;
-#endif
     // v2.60: the on-screen console draws on FNAF1 (its log sink) or when the
     // DEV menu is open — the FNAF2+ titles render clean (user call: the boot
     // log was drawn over the FNAF2 menu).
@@ -385,15 +271,9 @@ static void FrameEnd() {
         strcmp(AppRegistry_Active()->Name(), "FNAF1") == 0) {
         g_batch.ApplyDeuteranomaly(g_scottVisionPercent);
     }
-#if defined(FNAF_MACOS)
     g_batch.Present();
-#else
-    g_pd3dDevice->EndScene();
-    g_pd3dDevice->Present(NULL, NULL, NULL, NULL);
-#endif
 }
 
-#if defined(FNAF_MACOS)
 static void WideToUtf8(const wchar_t* text, char* output, size_t outputSize) {
     size_t written = 0;
     if (!output || outputSize == 0) return;
@@ -435,7 +315,6 @@ static void PumpPlatformEvents() {
         fnaf::mouse::HandleEvent(event, windowW, windowH);
     }
 }
-#endif
 
 // v2.34/2.41: one XShowMessageBoxUI call with logging; returns
 // true only if the box actually completed (pressedOut valid).
@@ -450,7 +329,6 @@ static void PumpPlatformEvents() {
 static bool SysPrompt(const wchar_t* title, const wchar_t* text,
                       const wchar_t** buttons, DWORD nButtons,
                       DWORD focus, DWORD flags, DWORD* pressedOut) {
-#if defined(FNAF_MACOS)
     char titleUtf8[256];
     char textUtf8[1024];
     SDL_MessageBoxButtonData buttonData[8];
@@ -480,49 +358,6 @@ static bool SysPrompt(const wchar_t* title, const wchar_t* text,
     if (!SDL_ShowMessageBox(&data, &pressed)) return false;
     if (pressedOut) *pressedOut = (DWORD)pressed;
     return true;
-#else
-    MESSAGEBOX_RESULT result;
-    XOVERLAPPED overlapped;
-
-    DWORD dwRet = ERROR_ACCESS_DENIED;
-    for (int attempt = 0; attempt < 40; ++attempt) {
-        ZeroMemory(&overlapped, sizeof(XOVERLAPPED));
-        dwRet = XShowMessageBoxUI(XUSER_INDEX_ANY, title, text, nButtons,
-                                  buttons, focus, flags, &result, &overlapped);
-        if (dwRet != ERROR_ACCESS_DENIED) break;
-        printf("XMB: UI busy (ACCESS_DENIED), retry %d/40\n", attempt + 1);
-        g_debugConsole.Print("XMB: UI busy, retry %d/40", attempt + 1);
-        Sleep(250);
-    }
-    printf("XMB: ret=0x%08X\n", dwRet);
-    g_debugConsole.Print("XMB: ret=0x%08X", dwRet);
-
-    if (dwRet == ERROR_IO_PENDING) {
-        // Blocking wait, but frames keep flowing: pump a black frame every
-        // iteration so XAM can composite the dialog over it. The heartbeat
-        // every 5 s measures the real cold-start time on this console.
-        DWORD waitedMs = 0;
-        DWORD lastBeat = 0;
-        while (!XHasOverlappedIoCompleted(&overlapped)) {
-            if (FrameBegin(D3DCOLOR_XRGB(0, 0, 0))) FrameEnd();
-            Sleep(16);
-            waitedMs += 16;
-            if (waitedMs - lastBeat >= 5000) {
-                lastBeat = waitedMs;
-                printf("XMB: waiting %u s for the box...\n", (unsigned)(waitedMs / 1000));
-                g_debugConsole.Print("XMB: waiting %u s...", (unsigned)(waitedMs / 1000));
-            }
-        }
-        DWORD dwRes = XGetOverlappedResult(&overlapped, NULL, TRUE);
-        printf("XMB: res=0x%08X btn=%lu\n", dwRes, result.dwButtonPressed);
-        g_debugConsole.Print("XMB: res=0x%08X btn=%lu", dwRes, result.dwButtonPressed);
-        if (dwRes != ERROR_SUCCESS) return false;
-    } else if (dwRet != ERROR_SUCCESS) {
-        return false;
-    }
-    if (pressedOut) *pressedOut = result.dwButtonPressed;
-    return true;
-#endif
 }
 
 // v2.35: a clean exit to the Xbox dashboard. exit(0) on XDK tears the
@@ -535,11 +370,7 @@ static void ExitToDashboard() {
     // an atexit handler would never run — hand the Ring of Light back to the
     // dashboard BEFORE the image switch (otherwise our last state sticks).
     rol::RestoreDefault();
-#if defined(FNAF_MACOS)
     g_appRunning = false;
-#else
-    XLaunchNewImage(NULL, NULL);
-#endif
 }
 
 // v2.97: CRT-managed exits (return from main, the deliberate exit(0) force
@@ -553,11 +384,7 @@ static bool ShowPakErrorScreen(){
     if (shown) { ExitToDashboard(); return false; }
     shown = true;
     LPCWSTR wszTitle = L"fnaf1.pak NOT FOUND";
-#if defined(FNAF_MACOS)
     LPCWSTR wszText  = L"The game requires fnaf1.pak\nPlace it next to the application.";
-#else
-    LPCWSTR wszText  = L"The game requires fnaf1.pak\nPlace it next to the .xex";
-#endif
     LPCWSTR awszButtons[] = { L"OK" };
     DWORD pressed = 0;
     SysPrompt(wszTitle, wszText, awszButtons, 1, 0, XMB_ERRORICON, &pressed);
@@ -1406,12 +1233,8 @@ static BootPakInfo ProbePak(const char* pakName) {
     info.valid = false;
     info.bytes = 0;
     char path[1024];
-#if defined(FNAF_MACOS)
     const char* basePath = SDL_GetBasePath();
     Snprintf(path, sizeof(path), "%s%s", basePath ? basePath : "./", pakName);
-#else
-    Snprintf(path, sizeof(path), "game:\\%s", pakName);
-#endif
     FILE* f = fopen(path, "rb");
     if (!f) return info;
     info.present = true;
@@ -1468,10 +1291,8 @@ static i32 RunBootSelector() {
     const i32 kInfoX = 760, kInfoW = 424;
 
     while (!selDone && g_appRunning) {
-#if defined(FNAF_MACOS)
         PumpPlatformEvents();
         if (!g_appRunning) break;
-#endif
         GameInput gi; UpdateInput(gi);
         if (gi.cameraUp)   { do { cursor = (cursor + AppRegistry_Count() - 1) % AppRegistry_Count(); } while (!g_pakFound[cursor]); }
         if (gi.cameraDown) { do { cursor = (cursor + 1) % AppRegistry_Count(); } while (!g_pakFound[cursor]); }
@@ -1617,11 +1438,9 @@ int main(int argc, char* argv[]){
 
     // seed once, before the Game exists (FNAF_SEED repeats a run)
     unsigned int seed = static_cast<unsigned int>(time(NULL));
-#if defined(FNAF_MACOS)
     seed ^= static_cast<unsigned int>(SDL_GetPerformanceCounter());
     if (MacPlaytestString("FNAF_SEED"))
         seed = static_cast<unsigned int>(atoi(MacPlaytestString("FNAF_SEED")));
-#endif
     srand(seed);
     printf("random seed %u\n", seed);
 
@@ -1634,10 +1453,8 @@ int main(int argc, char* argv[]){
     cb.onLightChange=OnLightChange; cb.onAnimatronicMove=OnAnimatronicMove;
     cb.onFoxyStageChange=OnFoxyStageChange; cb.onFoxyDoorBang=OnFoxyDoorBang;
     game.SetCallbacks(cb);
-#if defined(FNAF_MACOS)
     if (MacPlaytestFlag("FNAF_PLAYTEST") && MacPlaytestString("FNAF_GOD"))
         g_devGod = MacPlaytestFlag("FNAF_GOD");
-#endif
     // dev.ini god=1 used to set only the menu's flag, never the game's
     if (g_devGod) game.SetDebugGodMode(true);
     i32 cmdNight=0; if(argc>1){ cmdNight=atoi(argv[1]); if(cmdNight<1)cmdNight=1; if(cmdNight>7)cmdNight=7; }
@@ -1707,13 +1524,9 @@ int main(int argc, char* argv[]){
     // (game:\ is XEX directory; e:\/hdd:\ are common on JTAG/RGH dashboards
     // like FSD or Aurora — re-enable those variants when needed)
     char pakPath[1024];
-#if defined(FNAF_MACOS)
     const char* basePath = SDL_GetBasePath();
     Snprintf(pakPath, sizeof(pakPath), "%s%s",
              basePath ? basePath : "./", AppRegistry_Active()->PakName());
-#else
-    Snprintf(pakPath, sizeof(pakPath), "game:\\%s", AppRegistry_Active()->PakName());
-#endif
     // v2.32: the module picks its loader — v2.92: every game but FNAF1
     // streams now. The eager paks crossed the 512 MB UMA pool once the
     // 8-bit sounds were expanded to 16-bit at pack time (FNAF2 died with
@@ -1766,10 +1579,8 @@ int main(int argc, char* argv[]){
     printf("BOOT: audio init\n");
     g_audio.Init();
     printf("BOOT: audio ok\n");
-#if defined(FNAF_MACOS)
     MacPreventAppNap();
     MacPlaytestInit(g_audio.DeviceId());
-#endif
     g_render.Init(&g_batch,&g_text,&g_pak);
     // v2.163: the camera-switch flash's brightness (dev.ini / the DEV menu)
     g_render.SetCamFlashPercent(g_camFlashPercent);
@@ -1823,13 +1634,11 @@ int main(int argc, char* argv[]){
     g_fade.Init();
     g_fade.StartIn(1.010f);
     if(cmdNight!=0){ game.Init(cmdNight); g_ach.BeginNight(cmdNight); state=GAME_STATE_NIGHT_START; g_fade.Clear(); }
-#if defined(FNAF_MACOS)
     // playtest: Night 7 with FNAF_CUSTOM goes through the real Customize screen
     {
         i32 want[4];
         if (cmdNight == 7 && MacPlaytestCustomLevels(want)) state = GAME_STATE_CUSTOMIZE;
     }
-#endif
 
     i32 tickCount=0;
     static int menuFrameCounter = 0;
@@ -1852,12 +1661,9 @@ int main(int argc, char* argv[]){
     i32 creepyStartFrames = -1;   // >= 0 while frame "creepy start" shows
 
     while(g_appRunning){
-#if defined(FNAF_MACOS)
         PumpPlatformEvents();
         if (!g_appRunning) break;
-#endif
         GameInput gi; UpdateInput(gi);
-#if defined(FNAF_MACOS)
         MacPlaytestInput(gi, state, game, g_custLevels, g_custSel);
         if (!MacPlaytestObserve(state, game)) break;
         // The mouse drives the same inputs as the keys where it can.
@@ -1928,7 +1734,6 @@ int main(int argc, char* argv[]){
             if (scare && strcmp(scare, "sixam") == 0) game.DebugForceNightComplete();
             if (scare && strcmp(scare, "golden") == 0) DebugSpawnGoldenFreddy();
         }
-#endif
         bool devToggled = false;   // v2.17: Start+B fired this frame (swallow it)
         // v2.92: boot timeline — the first module frame and the first lazy
         // texture load are the new suspects in the streaming hang.
@@ -2067,7 +1872,6 @@ int main(int argc, char* argv[]){
             if (g_devMode) g_debugConsole.Print("DEV menu ON");
         }
 
-#if defined(FNAF_MACOS)
         // Pause (the original has none): P, Return or Start toggles it during
         // a night; while paused, Backspace leaves to the title (what Return
         // did before). Sound stops with it.
@@ -2091,9 +1895,6 @@ int main(int argc, char* argv[]){
             if (g_paused) { const bool keep = gi.pause; gi = GameInput(); gi.pause = keep; }
         }
         const bool paused = g_paused;
-#else
-        const bool paused = false;
-#endif
         g_render.SetLookDir(gi.lookDir);   // office pan window (v2.5)
         g_render.Tick(1.0f/60.0f);
         game.TickDoors(1.0f/60.0f);   // v2.22: door slide (visual, 60 Hz)
@@ -2168,12 +1969,10 @@ int main(int argc, char* argv[]){
         } else if (!onTitle) {
             onTitle = true;
             bool roll = (rand() % 1000) == 0;
-#if defined(FNAF_MACOS)
             static bool forced = false;
             if (!forced && MacPlaytestActive() &&
                 MacPlaytestFlag("FNAF_FORCE_CREEPY_START"))
                 roll = forced = true;
-#endif
             if (roll) { creepyStartFrames = 0; g_audio.StopAll(); }
         }
 
@@ -2659,7 +2458,6 @@ int main(int argc, char* argv[]){
                     s_clickCooldown = 10;
                 }
             }
-#if defined(FNAF_MACOS)
             if (mouseMonitorFlip) {
                 if (game.GetCameras().IsMonitorUp()) game.SetCameraUp(false);
                 else game.ToggleCamera();
@@ -2678,7 +2476,6 @@ int main(int argc, char* argv[]){
                 for (int v = 0; v < 5; ++v) g_audio.Stop(Snd::VOICEOVER[v]);
                 s_phonePlaying = false; s_phoneMuted = true;
             }
-#endif
             // v2.62: the official FNAF1 console scheme for the monitor —
             // A raises it; in camera mode the D-pad moves a PRE-SELECTION
             // over the cam strip and A confirms the switch; B exits camera
@@ -2736,11 +2533,7 @@ int main(int argc, char* argv[]){
 
         // ---------------- LOGIC TICK (60 Hz) ----------------
         if(g_fade.phase != 1 && !paused){
-#if defined(FNAF_MACOS)
             accumulator += MacPlaytestTimescale(game) / 60.0f;
-#else
-            accumulator += 1.0f/60.0f;
-#endif
             while(accumulator >= tickDelta){
                 GameState ns = game.Tick();
                 accumulator -= tickDelta;
@@ -2795,11 +2588,7 @@ int main(int argc, char* argv[]){
                 // roll): scream for 1 s, then the application closes
                 if (game.GetJumpscareAnimatronic()==ANIM_COUNT &&
                     scareElapsed >= (f32)game.GetJumpscareDurationSec()) {
-#if defined(FNAF_MACOS)
                     g_appRunning = false;   // clean shutdown after this frame
-#else
-                    exit(0);
-#endif
                 }
                 scareElapsed += 1.0f/60.0f;   // v2.18: advance AFTER the first frame renders (start on frame 0)
             } else if(state==GAME_STATE_POWER_OUT){
@@ -2874,10 +2663,8 @@ int main(int argc, char* argv[]){
                 // second, and a roll of 1 routes to "creepy end".
                 if (endFrames == 600) g_audio.StopAll();
                 bool creepyRoll = (rand() % 10000) == 0;
-#if defined(FNAF_MACOS)
                 if (MacPlaytestActive() && MacPlaytestFlag("FNAF_FORCE_EGG"))
                     creepyRoll = true;
-#endif
                 if (endFrames >= 600 && (endFrames % 60) == 0 && creepyRoll) {
                     endFrames = 0;
                     state = GAME_STATE_JUMPSCARE; scareElapsed = 0.0f;
@@ -2928,9 +2715,6 @@ int main(int argc, char* argv[]){
             }
         }
         Sleep(16);
-#if !defined(FNAF_MACOS)
-        if(tickCount>36000) break;   // on a desktop this quit the app after 10 min
-#endif
     }
     ShutdownD3D();
     return 0;
