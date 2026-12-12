@@ -23,6 +23,16 @@ presented a frame, and continued through the game loop. Four CTests and
 jumpscare are recorded in `docs/sessions/2026-12-10-claude-playtest.md`,
 including what is still unverified (human play, tearing, sound by ear).
 
+**v2.192:** the AI, RNG, timer and power-out logic is checked against the dump
+by the `fnaf_ai_mirror` CTest (extend it when touching those). Unattended runs
+of nights 1-6 and custom 20/20/20/20 (visible window, 10x clock, Full HD +
+MSAA and default settings) each reached a jumpscare and the game-over flow
+without a crash. Graphics options (G on the title or while paused, F11 for
+fullscreen) are in `GraphicsSettings.h`; playtests can force them with
+`FNAF_GFX_RES` (0-2), `FNAF_GFX_AA` (0/1), `FNAF_GFX_VSYNC` (0/1) and open the
+panel with `FNAF_GFX_PANEL=<row>`. Still open: a human night played through
+at the keyboard, tearing and sound judged by ear.
+
 ## Continue without damaging existing work
 
 The current worktree contains the native macOS implementation and other
