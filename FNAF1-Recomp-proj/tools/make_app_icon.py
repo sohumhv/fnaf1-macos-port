@@ -11,8 +11,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 def from_game_image(path, size):
     src = Image.open(path).convert("RGBA")
     w, h = src.size
-    side = h
-    cx = int(w * 0.40)
+    side = min(w, h)
+    cx = int(w * 0.40) if w > h else w // 2
     left = max(0, min(w - side, cx - side // 2))
     top = 0
     crop = src.crop((left, top, left + side, top + side)).resize((size * 4, size * 4), Image.LANCZOS)
