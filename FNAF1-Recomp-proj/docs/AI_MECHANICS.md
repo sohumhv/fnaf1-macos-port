@@ -74,7 +74,8 @@ Backstage    : 1→1B Dining   2→2A WestHall
 2B WHallCor  : 1→Closet      2→DoorL
 Closet       : 1→DoorL       2→2A WestHall
 DoorL (ready to attack left):
-    door open   (state 0) → ENTER office ("got you left") → kill
+    door open   (state 0) → ENTER office ("got you left"); the kill starts
+                  once the monitor is down (groups 22/225) — monitor up: wait inside
     door closed (state 2) → retreat to 1B Dining
     door animating (state 1) → nothing this cycle
 ```

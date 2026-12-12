@@ -641,9 +641,9 @@ static void TickRandomEvents(const Game& game) {
     if (s_breathT >= 5.0f) {                    // g276/278: every 5 s, 1/3
         s_breathT = 0.0f;
         if (monUp) {
-            if (bonnie.currentRoom == ROOM_LEFT_DOOR  && (rand() % 3) == 0)
+            if (bonnie.currentRoom == ROOM_OFFICE  && (rand() % 3) == 0)
                 g_audio.PlayOnChannel(&g_pak, Snd::BREATHS[rand() % 4], false, CH_BREATHS);
-            if (chica.currentRoom  == ROOM_RIGHT_DOOR && (rand() % 3) == 0)
+            if (chica.currentRoom  == ROOM_OFFICE && (rand() % 3) == 0)
                 g_audio.PlayOnChannel(&g_pak, Snd::BREATHS[rand() % 4], false, CH_BREATHS);
         }
     }

@@ -234,6 +234,19 @@ i32 AnimatronicAI::OnTick(const DoorSystem& doors,
     UpdateFreddy(doors, cameras, results, count, maxResults);
     UpdateFoxy(doors, cameras, power, results, count, maxResults);
 
+    // ---- Inside the office: the kill starts when the monitor is down ----
+    // Groups 22/23 mark "got you left/right" (control room view = 2/4) while
+    // the monitor is up; groups 225/231 start the scare only once viewing == 0.
+    // Chica's group (23) runs after Bonnie's (22), so she wins a tie.
+    if (!monitorUp) {
+        if (m_animatronics[ANIM_CHICA].currentRoom == ROOM_OFFICE &&
+            !m_animatronics[ANIM_CHICA].hasAttacked)
+            RegisterAttack(ANIM_CHICA, results, count, maxResults);
+        else if (m_animatronics[ANIM_BONNIE].currentRoom == ROOM_OFFICE &&
+                 !m_animatronics[ANIM_BONNIE].hasAttacked)
+            RegisterAttack(ANIM_BONNIE, results, count, maxResults);
+    }
+
     (void)timer;
     return count;
 }
@@ -341,9 +354,9 @@ void AnimatronicAI::MoveBonnie(const DoorSystem& doors, AITickResult* results,
         bonnie.atDoor = true;
         bonnie.doorWaitTicks = 0;
         AddResult(results, count, max, AI_EVENT_AT_DOOR, ANIM_BONNIE, dest);
-    } else if (dest == ROOM_OFFICE) {
-        RegisterAttack(ANIM_BONNIE, results, count, max);
     }
+    // dest == ROOM_OFFICE ("got you left"): the kill is resolved in OnTick,
+    // because it only fires while the monitor is down (groups 22/225).
 }
 
 
@@ -397,9 +410,8 @@ void AnimatronicAI::MoveChica(const DoorSystem& doors, AITickResult* results,
         chica.atDoor = true;
         chica.doorWaitTicks = 0;
         AddResult(results, count, max, AI_EVENT_AT_DOOR, ANIM_CHICA, dest);
-    } else if (dest == ROOM_OFFICE) {
-        RegisterAttack(ANIM_CHICA, results, count, max);
     }
+    // dest == ROOM_OFFICE ("got you right"): resolved in OnTick (see Bonnie).
 }
 
 

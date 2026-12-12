@@ -202,6 +202,23 @@ static void TestDoorway() {
     Rig r; r.Restart(7, 12); r.Levels(0, 20, 0, 0);
     for (int i = 0; i < 40000 && !r.ai.HasAttackOccurred(); ++i) r.Step();
     CHECK(r.ai.HasAttackOccurred() && r.ai.GetAttacker() == ANIM_BONNIE, "no kill on open door");
+    // Monitor up when Bonnie walks in: no kill until the monitor goes down
+    // (groups 22/225), and he stays inside meanwhile.
+    for (int trial = 0; trial < 3; ++trial) {
+        Rig m; m.Restart(7, 20 + trial); m.Levels(0, 20, 0, 0);
+        m.c.SetMonitorUp(true);
+        for (int i = 0; i < 40000 && m.Room(ANIM_BONNIE) != ROOM_OFFICE; ++i) {
+            m.Step();
+            CHECK(!m.ai.HasAttackOccurred(), "killed with the monitor up");
+        }
+        CHECK(m.Room(ANIM_BONNIE) == ROOM_OFFICE, "never walked in with the monitor up");
+        for (int i = 0; i < 600; ++i) m.Step();
+        CHECK(!m.ai.HasAttackOccurred(), "killed while the monitor stayed up");
+        m.c.SetMonitorUp(false);
+        m.Step();
+        CHECK(m.ai.HasAttackOccurred() && m.ai.GetAttacker() == ANIM_BONNIE,
+              "no kill when the monitor came down");
+    }
     std::printf("doorway ok\n");
 }
 

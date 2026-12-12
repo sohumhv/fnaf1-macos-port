@@ -15,6 +15,11 @@ What changed in the native macOS port, newest first.
 - Metal: vertices go through a per-frame arena instead of a new buffer per
   draw, the drawable is acquired only at present time, and up to three frames
   are kept in flight.
+- Bonnie and Chica no longer kill the instant they walk in. If the monitor is
+  up when they enter ("got you left/right"), they wait inside and the scare
+  starts when the monitor goes down (dump groups 22/23/225/231; Chica wins a
+  tie). Their breathing now plays in that state (groups 276/278), and the
+  door-jam click of v2.191 can finally fire. `fnaf_ai_mirror` covers it.
 - Removed the code and files of the other games, the console-only systems
   and the old project files; the repository is the macOS FNAF1 port only.
   Save storage, achievements and docs were reduced to what the port uses.
