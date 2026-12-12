@@ -9,7 +9,7 @@ and sound from a pack that you generate from your own copy of the game.
 or an app bundle that contains it. This project is not affiliated with the
 game's creator or publisher.
 
-It is derived from an MIT-licensed Xbox 360 recompilation project (see
+It is derived from an MIT-licensed Xbox 360 recompilation by Sergey004 (see
 [LICENSE](LICENSE) and [README.md](README.md)). Only FNAF 1 runs on macOS.
 
 ## Requirements
