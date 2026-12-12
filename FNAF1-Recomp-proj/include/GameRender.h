@@ -22,6 +22,7 @@
 
 #include "Types.h"
 #include "CfAnimTimer.h"
+#include "GraphicsSettings.h"
 
 namespace fnaf {
 
@@ -98,6 +99,11 @@ public:
     void RenderGameOver();
     // dimmed screen with PAUSED and the keys (macOS pause)
     void RenderPauseOverlay();
+    // The graphics options panel (v-sync, resolution, anti-aliasing,
+    // fullscreen) and the title-screen hint that opens it.
+    void RenderGraphicsPanel(const GraphicsSettings& gfx, int selected);
+    void RenderGraphicsHint();
+    static int GraphicsRowAt(float x, float y);   // -1 = none
     // frame "creepy start": dark face, then the two eye glints
     void RenderCreepyStart(bool eyes);
 

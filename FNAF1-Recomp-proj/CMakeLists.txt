@@ -90,6 +90,7 @@ add_library(fnaf_macos_fnaf1_core STATIC
     src/Game.cpp
     src/GameRender.cpp
     src/GameTimer.cpp
+    src/GraphicsSettings.cpp
     src/MenuSystem.cpp
     src/NightConfig.cpp
     src/PowerSystem.cpp

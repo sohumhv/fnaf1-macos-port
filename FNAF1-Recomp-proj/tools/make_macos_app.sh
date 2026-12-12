@@ -36,7 +36,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Five Nights at Freddy's</string>
     <key>CFBundleDisplayName</key><string>Five Nights at Freddy's</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>2.191</string>
+    <key>CFBundleShortVersionString</key><string>2.192</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>

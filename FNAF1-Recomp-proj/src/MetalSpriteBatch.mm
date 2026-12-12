@@ -44,7 +44,8 @@ static void SetInitError(char* dst, size_t size, const char* message)
 
 static id<MTLRenderPipelineState> CreatePipeline(
     MacMetalContext* context, id<MTLLibrary> library,
-    NSString* fragmentName, NSError** error, BOOL additive = NO)
+    NSString* fragmentName, NSError** error, BOOL additive = NO,
+    NSUInteger samples = 1, BOOL blend = YES)
 {
     id<MTLFunction> vertex = [library newFunctionWithName:@"sprite_vertex"];
     id<MTLFunction> fragment = [library newFunctionWithName:fragmentName];
@@ -68,7 +69,8 @@ static id<MTLRenderPipelineState> CreatePipeline(
     descriptor.fragmentFunction = fragment;
     descriptor.vertexDescriptor = vertexDescriptor;
     descriptor.colorAttachments[0].pixelFormat = context->layer.pixelFormat;
-    descriptor.colorAttachments[0].blendingEnabled = YES;
+    descriptor.rasterSampleCount = samples;
+    descriptor.colorAttachments[0].blendingEnabled = blend;
     descriptor.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorSourceAlpha;
     descriptor.colorAttachments[0].destinationRGBBlendFactor =
         additive ? MTLBlendFactorOne : MTLBlendFactorOneMinusSourceAlpha;
@@ -86,21 +88,70 @@ static MTLClearColor ClearColorFromARGB(u32 argb)
         (double)((argb >> 24) & 0xFF) / 255.0);
 }
 
-static void BeginRenderPass(MacMetalContext* context, id<MTLTexture> texture,
+// kind: 0 = the scene (render resolution, optionally multisampled),
+//       1 = the panorama capture, 2 = the drawable (final composite).
+static void BeginRenderPass(MacMetalContext* context, int kind,
                             MTLLoadAction loadAction, u32 clearColor)
 {
-    if (!context || !context->commandBuffer || !texture) return;
+    if (!context || !context->commandBuffer) return;
     MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor];
-    pass.colorAttachments[0].texture = texture;
+    id<MTLTexture> target = nil;
+    if (kind == 0) {
+        target = context->sceneTexture;
+        if (context->sceneMSAA) {
+            pass.colorAttachments[0].texture = context->sceneMSAA;
+            pass.colorAttachments[0].resolveTexture = context->sceneTexture;
+            pass.colorAttachments[0].storeAction = MTLStoreActionStoreAndMultisampleResolve;
+        } else {
+            pass.colorAttachments[0].texture = target;
+            pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        }
+    } else if (kind == 1) {
+        target = context->captureTexture;
+        pass.colorAttachments[0].texture = target;
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    } else {
+        target = context->drawable.texture;
+        pass.colorAttachments[0].texture = target;
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    }
+    if (!target) return;
     pass.colorAttachments[0].loadAction = loadAction;
-    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
     pass.colorAttachments[0].clearColor = ClearColorFromARGB(clearColor);
     context->encoder = [context->commandBuffer renderCommandEncoderWithDescriptor:pass];
     if (context->encoder) {
-        MTLViewport viewport = { 0.0, 0.0, (double)texture.width,
-                                 (double)texture.height, 0.0, 1.0 };
+        MTLViewport viewport = { 0.0, 0.0, (double)target.width,
+                                 (double)target.height, 0.0, 1.0 };
+        if (kind == 2) {
+            // Letterbox the 16:9 scene inside any window shape.
+            const double dw = (double)target.width, dh = (double)target.height;
+            double scale = dw / 1280.0;
+            if (dh / 720.0 < scale) scale = dh / 720.0;
+            viewport.width = 1280.0 * scale;
+            viewport.height = 720.0 * scale;
+            viewport.originX = (dw - viewport.width) * 0.5;
+            viewport.originY = (dh - viewport.height) * 0.5;
+        }
         [context->encoder setViewport:viewport];
     }
+}
+
+// Per-frame vertex arena: one shared buffer per frame in flight, sub-allocated
+// per draw. Returns the buffer and offset, or falls back to a one-off buffer.
+static id<MTLBuffer> StageVertices(MacMetalContext* context, const void* bytes,
+                                   NSUInteger length, NSUInteger* offset)
+{
+    id<MTLBuffer> arena = context->arena[context->arenaIndex];
+    const NSUInteger start = (context->arenaOffset + 15u) & ~15u;
+    if (arena && start + length <= arena.length) {
+        memcpy((char*)arena.contents + start, bytes, length);
+        context->arenaOffset = (unsigned int)(start + length);
+        *offset = start;
+        return arena;
+    }
+    *offset = 0;
+    return [context->device newBufferWithBytes:bytes length:length
+                                       options:MTLResourceStorageModeShared];
 }
 
 static void DrawImmediate(MacMetalContext* context,
@@ -113,13 +164,10 @@ static void DrawImmediate(MacMetalContext* context,
 {
     if (!context || !context->encoder || !pipeline || !vertices ||
         vertexCount < 3 || !texture) return;
-    id<MTLBuffer> buffer = [context->device
-        newBufferWithBytes:vertices
-                    length:(NSUInteger)vertexCount * sizeof(SpriteVertex)
-                   options:MTLResourceStorageModeShared];
-    if (!buffer) return;
     [context->encoder setRenderPipelineState:pipeline];
-    [context->encoder setVertexBuffer:buffer offset:0 atIndex:0];
+    [context->encoder setVertexBytes:vertices
+                              length:(NSUInteger)vertexCount * sizeof(SpriteVertex)
+                             atIndex:0];
     [context->encoder setFragmentTexture:texture atIndex:0];
     [context->encoder setFragmentSamplerState:context->linearSampler atIndex:0];
     if (fragmentBytes && fragmentLength)
@@ -129,6 +177,83 @@ static void DrawImmediate(MacMetalContext* context,
     [context->encoder drawPrimitives:MTLPrimitiveTypeTriangle
                          vertexStart:0
                          vertexCount:(NSUInteger)vertexCount];
+}
+
+// (Re)builds every resolution- and sample-count-dependent object.
+static bool ConfigureTargets(MacMetalContext* context, int width, int height,
+                             int samples, NSError** error)
+{
+    if (samples != 1 && samples != 2 && samples != 4 && samples != 8) samples = 1;
+    while (samples > 1 && ![context->device supportsTextureSampleCount:samples])
+        samples >>= 1;
+    if (width < 640) width = 640;
+    if (height < 360) height = 360;
+    if (width > 4096) width = 4096;
+    if (height > 2304) height = 2304;
+
+    MTLTextureDescriptor* sceneDesc =
+        [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:context->layer.pixelFormat
+                                                           width:width
+                                                          height:height
+                                                       mipmapped:NO];
+    sceneDesc.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+    sceneDesc.storageMode = MTLStorageModePrivate;
+    id<MTLTexture> scene = [context->device newTextureWithDescriptor:sceneDesc];
+    id<MTLTexture> capture = [context->device newTextureWithDescriptor:sceneDesc];
+    id<MTLTexture> msaa = nil;
+    if (samples > 1) {
+        MTLTextureDescriptor* msaaDesc = [[MTLTextureDescriptor alloc] init];
+        msaaDesc.textureType = MTLTextureType2DMultisample;
+        msaaDesc.pixelFormat = context->layer.pixelFormat;
+        msaaDesc.width = width;
+        msaaDesc.height = height;
+        msaaDesc.sampleCount = samples;
+        msaaDesc.usage = MTLTextureUsageRenderTarget;
+        msaaDesc.storageMode = MTLStorageModePrivate;
+        msaa = [context->device newTextureWithDescriptor:msaaDesc];
+        if (!msaa) return false;
+    }
+    if (!scene || !capture) return false;
+
+    id<MTLRenderPipelineState> sprite = CreatePipeline(context, context->library,
+        @"sprite_fragment", error, NO, samples);
+    id<MTLRenderPipelineState> additive = CreatePipeline(context, context->library,
+        @"sprite_fragment", error, YES, samples);
+    id<MTLRenderPipelineState> persp = CreatePipeline(context, context->library,
+        @"perspective_fragment", error, NO, samples);
+    id<MTLRenderPipelineState> deuter = CreatePipeline(context, context->library,
+        @"deuteranomaly_fragment", error, NO, samples);
+    id<MTLRenderPipelineState> capSprite = CreatePipeline(context, context->library,
+        @"sprite_fragment", error, NO, 1);
+    id<MTLRenderPipelineState> capAdditive = CreatePipeline(context, context->library,
+        @"sprite_fragment", error, YES, 1);
+    id<MTLRenderPipelineState> composite = CreatePipeline(context, context->library,
+        @"sprite_fragment", error, NO, 1, NO);
+    if (!sprite || !additive || !persp || !deuter || !capSprite || !capAdditive ||
+        !composite) return false;
+
+    context->sceneTexture = scene;
+    context->sceneMSAA = msaa;
+    context->captureTexture = capture;
+    context->sceneWidth = width;
+    context->sceneHeight = height;
+    context->sceneSamples = samples;
+    context->spritePipeline = sprite;
+    context->additivePipeline = additive;
+    context->perspectivePipeline = persp;
+    context->deuteranomalyPipeline = deuter;
+    context->captureSpritePipeline = capSprite;
+    context->captureAdditivePipeline = capAdditive;
+    context->compositePipeline = composite;
+    return true;
+}
+
+static id<MTLRenderPipelineState> SpritePipelineFor(MacMetalContext* context,
+                                                    bool additive, bool capturing)
+{
+    if (capturing)
+        return additive ? context->captureAdditivePipeline : context->captureSpritePipeline;
+    return additive ? context->additivePipeline : context->spritePipeline;
 }
 
 SpriteBatch::SpriteBatch()
@@ -194,38 +319,25 @@ bool SpriteBatch::Init(void* device)
         return false;
     }
 
-    context->spritePipeline = CreatePipeline(context, library,
-                                               @"sprite_fragment", &error);
-    if (!context->spritePipeline) {
+    context->library = library;
+    if (!ConfigureTargets(context, 1280, 720, 1, &error)) {
         const char* message = error ? [[error localizedDescription] UTF8String] : 0;
         SetInitError(m_initError, sizeof(m_initError), message);
         Shutdown();
         return false;
     }
-    context->additivePipeline = CreatePipeline(context, library,
-                                                 @"sprite_fragment", &error, YES);
-    if (!context->additivePipeline) {
-        const char* message = error ? [[error localizedDescription] UTF8String] : 0;
-        SetInitError(m_initError, sizeof(m_initError), message);
-        Shutdown();
-        return false;
+    for (int i = 0; i < 3; ++i) {
+        context->arena[i] = [context->device newBufferWithLength:4u * 1024u * 1024u
+                                                         options:MTLResourceStorageModeShared];
+        if (!context->arena[i]) {
+            SetInitError(m_initError, sizeof(m_initError), "Metal vertex arena allocation failed");
+            Shutdown();
+            return false;
+        }
     }
-    context->perspectivePipeline = CreatePipeline(context, library,
-                                                    @"perspective_fragment", &error);
-    if (!context->perspectivePipeline) {
-        const char* message = error ? [[error localizedDescription] UTF8String] : 0;
-        SetInitError(m_initError, sizeof(m_initError), message);
-        Shutdown();
-        return false;
-    }
-    context->deuteranomalyPipeline = CreatePipeline(context, library,
-                                                     @"deuteranomaly_fragment", &error);
-    if (!context->deuteranomalyPipeline) {
-        const char* message = error ? [[error localizedDescription] UTF8String] : 0;
-        SetInitError(m_initError, sizeof(m_initError), message);
-        Shutdown();
-        return false;
-    }
+    context->arenaIndex = 0;
+    context->arenaOffset = 0;
+    context->inFlight = dispatch_semaphore_create(3);
 
     unsigned short indices[MAX_SPRITES_PER_BATCH * 6];
     for (unsigned int i = 0; i < MAX_SPRITES_PER_BATCH; ++i) {
@@ -259,20 +371,6 @@ bool SpriteBatch::Init(void* device)
     context->pointSampler = [context->device newSamplerStateWithDescriptor:sampler];
     if (!context->linearSampler || !context->pointSampler) {
         SetInitError(m_initError, sizeof(m_initError), "Metal sampler initialization failed");
-        Shutdown();
-        return false;
-    }
-
-    MTLTextureDescriptor* captureDescriptor =
-        [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:context->layer.pixelFormat
-                                                           width:1280
-                                                          height:720
-                                                       mipmapped:NO];
-    captureDescriptor.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
-    captureDescriptor.storageMode = MTLStorageModePrivate;
-    context->captureTexture = [context->device newTextureWithDescriptor:captureDescriptor];
-    if (!context->captureTexture) {
-        SetInitError(m_initError, sizeof(m_initError), "Metal capture texture allocation failed");
         Shutdown();
         return false;
     }
@@ -349,19 +447,23 @@ void SpriteBatch::Begin(u32 clearColor)
         [context->encoder endEncoding];
         context->encoder = nil;
     }
-    int width = 0;
-    int height = 0;
-    SDL_GetWindowSizeInPixels(context->window, &width, &height);
-    context->layer.drawableSize = CGSizeMake(width, height);
-    context->drawable = [context->layer nextDrawable];
-    if (!context->drawable) return;
+    if (context->commandBuffer) {          // a frame that was never presented
+        [context->commandBuffer commit];
+        context->commandBuffer = nil;
+    }
+    dispatch_semaphore_wait(context->inFlight, DISPATCH_TIME_FOREVER);
     context->commandBuffer = [context->commandQueue commandBuffer];
     if (!context->commandBuffer) {
-        context->drawable = nil;
+        dispatch_semaphore_signal(context->inFlight);
         return;
     }
-    BeginRenderPass(context, context->drawable.texture,
-                    MTLLoadActionClear, clearColor);
+    dispatch_semaphore_t fence = context->inFlight;
+    [context->commandBuffer addCompletedHandler:^(id<MTLCommandBuffer>) {
+        dispatch_semaphore_signal(fence);
+    }];
+    context->arenaIndex = (context->arenaIndex + 1) % 3;
+    context->arenaOffset = 0;
+    BeginRenderPass(context, 0, MTLLoadActionClear, clearColor);
     m_vertexCount = 0;
     m_currentTexture = 0;
     m_capturing = false;
@@ -418,7 +520,7 @@ void SpriteBatch::DrawTriangles(void* tex, const SpriteVertex* verts, int vertex
     MacMetalContext* context = (MacMetalContext*)m_device;
     id<MTLTexture> texture = tex
         ? (__bridge id<MTLTexture>)tex : context->whiteTexture;
-    DrawImmediate(context, context->spritePipeline, texture, verts,
+    DrawImmediate(context, SpritePipelineFor(context, false, m_capturing), texture, verts,
                   vertexCount - (vertexCount % 3), 0, 0);
 }
 
@@ -431,8 +533,7 @@ void SpriteBatch::BeginSceneCapture(u32 clearColor)
         [context->encoder endEncoding];
         context->encoder = nil;
     }
-    BeginRenderPass(context, context->captureTexture,
-                    MTLLoadActionClear, clearColor);
+    BeginRenderPass(context, 1, MTLLoadActionClear, clearColor);
     m_capturing = context->encoder != nil;
 }
 
@@ -445,8 +546,7 @@ void SpriteBatch::EndSceneCapture()
         [context->encoder endEncoding];
         context->encoder = nil;
     }
-    BeginRenderPass(context, context->drawable.texture,
-                    MTLLoadActionLoad, 0xFF000000u);
+    BeginRenderPass(context, 0, MTLLoadActionLoad, 0xFF000000u);
     m_capturing = false;
 }
 
@@ -484,25 +584,24 @@ void SpriteBatch::ApplyDeuteranomaly(int percent)
     if (percent > 100) percent = 100;
     Flush();
     MacMetalContext* context = (MacMetalContext*)m_device;
-    if (!context->encoder || !context->drawable || !context->captureTexture) return;
+    if (!context->encoder || !context->sceneTexture || !context->captureTexture) return;
     [context->encoder endEncoding];
     context->encoder = nil;
 
     id<MTLBlitCommandEncoder> blit = [context->commandBuffer blitCommandEncoder];
-    [blit copyFromTexture:context->drawable.texture
+    [blit copyFromTexture:context->sceneTexture
               sourceSlice:0
               sourceLevel:0
              sourceOrigin:MTLOriginMake(0, 0, 0)
-               sourceSize:MTLSizeMake(context->drawable.texture.width,
-                                      context->drawable.texture.height, 1)
+               sourceSize:MTLSizeMake(context->sceneTexture.width,
+                                      context->sceneTexture.height, 1)
                  toTexture:context->captureTexture
           destinationSlice:0
           destinationLevel:0
          destinationOrigin:MTLOriginMake(0, 0, 0)];
     [blit endEncoding];
 
-    BeginRenderPass(context, context->drawable.texture,
-                    MTLLoadActionLoad, 0xFF000000u);
+    BeginRenderPass(context, 0, MTLLoadActionLoad, 0xFF000000u);
     SpriteVertex quad[6];
     const float xs[6] = { 0, 1280, 0, 0, 1280, 1280 };
     const float ys[6] = { 0, 0, 720, 720, 0, 720 };
@@ -536,14 +635,69 @@ void SpriteBatch::Present()
         [context->encoder endEncoding];
         context->encoder = nil;
     }
-    if (context->commandBuffer && context->drawable) {
-        const bool capture = MacMetalEncodeCapture(context);
+    if (!context->commandBuffer) return;
+    // The drawable is acquired as late as possible, and only here.
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSizeInPixels(context->window, &width, &height);
+    if (width > 0 && height > 0 &&
+        ((int)context->layer.drawableSize.width != width ||
+         (int)context->layer.drawableSize.height != height))
+        context->layer.drawableSize = CGSizeMake(width, height);
+    context->drawable = (width > 0 && height > 0) ? [context->layer nextDrawable] : nil;
+    const bool capture = MacMetalEncodeCapture(context);
+    if (context->drawable) {
+        BeginRenderPass(context, 2, MTLLoadActionClear, 0xFF000000u);
+        const float xs[6] = { 0, 1280, 0, 0, 1280, 1280 };
+        const float ys[6] = { 0, 0, 720, 720, 0, 720 };
+        const float us[6] = { 0, 1, 0, 0, 1, 1 };
+        const float vs[6] = { 0, 0, 1, 1, 0, 1 };
+        SpriteVertex quad[6];
+        for (int i = 0; i < 6; ++i) {
+            quad[i].x = xs[i]; quad[i].y = ys[i]; quad[i].z = 0.0f; quad[i].w = 1.0f;
+            quad[i].u = us[i]; quad[i].v = vs[i]; quad[i].color = 0xFFFFFFFFu;
+        }
+        DrawImmediate(context, context->compositePipeline, context->sceneTexture,
+                      quad, 6, 0, 0);
+        [context->encoder endEncoding];
+        context->encoder = nil;
         [context->commandBuffer presentDrawable:context->drawable];
-        [context->commandBuffer commit];
-        if (capture) MacMetalFinishCapture(context);
     }
+    [context->commandBuffer commit];
+    if (capture) MacMetalFinishCapture(context);
     context->commandBuffer = nil;
     context->drawable = nil;
+}
+
+bool SpriteBatch::ApplyGraphics(int width, int height, int samples, bool vsync)
+{
+    if (!m_ready || !m_device) return false;
+    MacMetalContext* context = (MacMetalContext*)m_device;
+    context->layer.displaySyncEnabled = vsync ? YES : NO;
+    if (width == context->sceneWidth && height == context->sceneHeight &&
+        samples == context->sceneSamples) return true;
+    // Between frames: nothing may still be encoding or in flight.
+    if (context->encoder) { [context->encoder endEncoding]; context->encoder = nil; }
+    if (context->commandBuffer) { [context->commandBuffer commit]; context->commandBuffer = nil; }
+    for (int i = 0; i < 3; ++i) dispatch_semaphore_wait(context->inFlight, DISPATCH_TIME_FOREVER);
+    NSError* error = nil;
+    const bool ok = ConfigureTargets(context, width, height, samples, &error);
+    for (int i = 0; i < 3; ++i) dispatch_semaphore_signal(context->inFlight);
+    m_panRT = (__bridge void*)context->captureTexture;
+    m_panTex = (__bridge void*)context->captureTexture;
+    m_vertexCount = 0;
+    m_currentTexture = 0;
+    return ok;
+}
+
+int SpriteBatch::RenderWidth() const
+{
+    return m_device ? ((MacMetalContext*)m_device)->sceneWidth : 1280;
+}
+
+int SpriteBatch::RenderSamples() const
+{
+    return m_device ? ((MacMetalContext*)m_device)->sceneSamples : 1;
 }
 
 void SpriteBatch::SetupRenderState()
@@ -559,19 +713,17 @@ void SpriteBatch::Flush()
         m_vertexCount = 0;
         return;
     }
-    id<MTLBuffer> vertices = [context->device
-        newBufferWithBytes:m_vertices
-                    length:(NSUInteger)m_vertexCount * sizeof(SpriteVertex)
-                   options:MTLResourceStorageModeShared];
+    NSUInteger vertexOffset = 0;
+    id<MTLBuffer> vertices = StageVertices(context, m_vertices,
+        (NSUInteger)m_vertexCount * sizeof(SpriteVertex), &vertexOffset);
     if (!vertices) {
         m_vertexCount = 0;
         return;
     }
     id<MTLTexture> texture = m_currentTexture
         ? (__bridge id<MTLTexture>)m_currentTexture : context->whiteTexture;
-    [context->encoder setRenderPipelineState:m_additive
-        ? context->additivePipeline : context->spritePipeline];
-    [context->encoder setVertexBuffer:vertices offset:0 atIndex:0];
+    [context->encoder setRenderPipelineState:SpritePipelineFor(context, m_additive, m_capturing)];
+    [context->encoder setVertexBuffer:vertices offset:vertexOffset atIndex:0];
     [context->encoder setFragmentTexture:texture atIndex:0];
     [context->encoder setFragmentSamplerState:m_pointSampling
         ? context->pointSampler : context->linearSampler atIndex:0];

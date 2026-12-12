@@ -4,7 +4,7 @@
  * The app is split into two layers so FNAF 2 / FNAF 3 can reuse the same
  * shell:
  *
- *   CORE ("app shell", main.cpp + the *System/*.Batch sources):
+ *   CORE ("app shell", main.cpp + the System and Batch sources):
  *     Metal device + frame loop, SpriteBatch, TextRenderer, PakLoader,
  *     SDL3 audio mixer, input polling, fades, message boxes, save
  *     wrappers, achievements plumbing. Owns the

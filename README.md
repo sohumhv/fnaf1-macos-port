@@ -82,6 +82,15 @@ Night arrows are clickable, and a click skips the warning and the newspaper.
 | Back (mutes the phone call) | Backspace | B |
 | X / Y buttons | F / R | X / Y |
 | Quit, as in the original (skips the newspaper) | Escape | |
+| Graphics settings (title screen or paused) | G | |
+| Fullscreen | F11 | |
+
+## Graphics settings
+
+Press G on the title screen or while paused. V-Sync, render resolution (HD,
+Full HD, QHD), anti-aliasing (off or MSAA 4x) and fullscreen are optional and
+default to the original look. The 16:9 picture is letterboxed in any window.
+Settings are stored in `fnaf_gfx.ini` in the app's Application Support folder.
 
 ## Known issues
 

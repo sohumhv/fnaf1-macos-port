@@ -96,6 +96,12 @@ public:
     // it through the Deuteranomaly matrix. 0 bypasses the pass; 100 is full.
     void ApplyDeuteranomaly(int percent);
 
+    // Render resolution (the scene is letterboxed onto the window), sample
+    // count (1 = off, 4 = MSAA) and v-sync. Call between frames.
+    bool ApplyGraphics(int width, int height, int samples, bool vsync);
+    int  RenderWidth() const;
+    int  RenderSamples() const;
+
     void End();
     // macOS ends the frame after optional post-processing and presents the
     // SDL-owned Metal drawable here.

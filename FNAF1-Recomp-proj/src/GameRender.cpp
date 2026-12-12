@@ -84,7 +84,8 @@
  */
 
 #include "GameRender.h"
-#include "PlatformCompat.h"   // Snprintf
+#include "PlatformCompat.h"
+// Snprintf
 #include "PakAssets.h"
 #include "SpriteBatch.h"
 #include "TextRenderer.h"
@@ -1684,6 +1685,45 @@ void GameRender::RenderPauseOverlay() {
     DrawSolidRect(0.0f, 0.0f, SCREEN_W, SCREEN_H, 0xA0000000u);
     m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 330, "PAUSED", 0xFFFFFFFF);
     m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 372, "P or Return: resume    Backspace: quit to title", 0xFFC8C8C8);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 414, "G: graphics settings", 0xFFC8C8C8);
+}
+
+// Graphics panel rows: 0 v-sync, 1 resolution, 2 anti-aliasing, 3 fullscreen.
+static const float GFX_ROW_Y = 250.0f;
+static const float GFX_ROW_H = 56.0f;
+
+int GameRender::GraphicsRowAt(float x, float y) {
+    if (x < 300.0f || x > 980.0f) return -1;
+    const int row = (int)((y - GFX_ROW_Y) / GFX_ROW_H);
+    if (y < GFX_ROW_Y || row < 0 || row > 3) return -1;
+    return row;
+}
+
+void GameRender::RenderGraphicsPanel(const GraphicsSettings& gfx, int selected) {
+    if (!m_batch || !m_text) return;
+    DrawSolidRect(0.0f, 0.0f, SCREEN_W, SCREEN_H, 0xF0000000u);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 170, "GRAPHICS", 0xFFFFFFFF);
+    const char* labels[4] = { "V-Sync", "Render resolution", "Anti-aliasing", "Fullscreen" };
+    const char* values[4];
+    values[0] = gfx.vsync ? "On" : "Off";
+    values[1] = GraphicsSettings::ResolutionName(gfx.resolution);
+    values[2] = GraphicsSettings::AaName(gfx.aa);
+    values[3] = gfx.fullscreen ? "On" : "Off";
+    for (int i = 0; i < 4; ++i) {
+        const u32 color = (i == selected) ? 0xFFFFFF40u : 0xFFC8C8C8u;
+        const i32 y = (i32)(GFX_ROW_Y + GFX_ROW_H * i + 20.0f);
+        m_text->DrawText(330, y, labels[i], color);
+        m_text->DrawText(700, y, values[i], color);
+    }
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 540,
+        "Up/Down: choose    Left/Right or Return: change    G or Esc: close", 0xFF909090);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 574,
+        "F11: fullscreen anywhere", 0xFF909090);
+}
+
+void GameRender::RenderGraphicsHint() {
+    if (!m_text) return;
+    m_text->DrawText(1040, 20, "G: graphics", 0xFF808080);
 }
 
 void GameRender::RenderGameOver() {

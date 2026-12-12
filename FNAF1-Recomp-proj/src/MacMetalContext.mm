@@ -237,8 +237,8 @@ void MacMetalRequestCapture(const char* path)
 
 bool MacMetalEncodeCapture(MacMetalContext* context)
 {
-    if (!g_capturePath[0]) return false;
-    id<MTLTexture> frame = context->drawable.texture;
+    if (!g_capturePath[0] || !context->sceneTexture) return false;
+    id<MTLTexture> frame = context->sceneTexture;
     g_captureWidth = frame.width;
     g_captureHeight = frame.height;
     g_captureBuffer = [context->device

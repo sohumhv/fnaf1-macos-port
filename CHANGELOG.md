@@ -2,6 +2,23 @@
 
 What changed in the native macOS port, newest first.
 
+## v2.192 — graphics options, Metal frame pipeline, source cleanup
+
+- Graphics settings (press G on the title screen or while paused; F11 toggles
+  fullscreen): V-Sync, render resolution (HD 1280x720, Full HD 1920x1080,
+  QHD 2560x1440), anti-aliasing (off or MSAA 4x) and fullscreen. All default
+  to the original look and are saved in `fnaf_gfx.ini`.
+- The frame is drawn into an offscreen scene target at the chosen resolution
+  and letterboxed onto the window, so any window shape works; mouse input is
+  mapped through the same letterbox. The window is resizable and uses native
+  pixel density.
+- Metal: vertices go through a per-frame arena instead of a new buffer per
+  draw, the drawable is acquired only at present time, and up to three frames
+  are kept in flight.
+- Removed the code and files of the other games, the console-only systems
+  and the old project files; the repository is the macOS FNAF1 port only.
+  Save storage, achievements and docs were reduced to what the port uses.
+
 ## v2.191 — the door no longer jams when Bonnie or Chica reach the doorway
 
 - Bug (macOS and all platforms): the close-door button played the error click

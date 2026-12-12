@@ -51,6 +51,12 @@ static bool g_escapePressed = false;
 static bool g_pauseKey = false;      // P pressed, or the window lost focus
 static bool g_focusLost = false;
 static bool g_paused = false;        // the night is paused
+static bool g_gfxKey = false;        // G pressed (opens/closes the graphics panel)
+static bool g_f11Key = false;        // F11 pressed (toggles fullscreen)
+static int  g_gfxNav = 0;            // panel keys: 1 up, 2 down, 3 left/change-back, 4 right/change
+static bool g_gfxOpen = false;
+static int  g_gfxSel = 0;
+static fnaf::GraphicsSettings g_gfx;
 #include "MacMouse.h"
 
 using namespace fnaf;
@@ -143,6 +149,25 @@ static void ShowFatalError(const char* titleA, const char* textA) {
     Sleep(2000);
 }
 
+// Pushes g_gfx to the renderer and the window. Playtests never persist it.
+static void ApplyGraphicsSettings(bool save) {
+    if (MacPlaytestFlag("FNAF_PLAYTEST")) {
+        const char* res = getenv("FNAF_GFX_RES");   // 0..2
+        const char* aa = getenv("FNAF_GFX_AA");     // 0 or 1
+        const char* vs = getenv("FNAF_GFX_VSYNC");  // 0 or 1
+        if (res) g_gfx.resolution = GraphicsSettings::Clamp(atoi(res));
+        if (aa) g_gfx.aa = atoi(aa) == 1 ? 1 : 0;
+        if (vs) g_gfx.vsync = atoi(vs) != 0;
+    }
+    g_batch.ApplyGraphics(g_gfx.Width(), g_gfx.Height(), g_gfx.Samples(), g_gfx.vsync);
+    if (g_window && SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) {
+        if (!g_gfx.fullscreen) SDL_SetWindowFullscreen(g_window, false);
+    } else if (g_window && g_gfx.fullscreen) {
+        SDL_SetWindowFullscreen(g_window, true);
+    }
+    if (save && !MacPlaytestFlag("FNAF_PLAYTEST")) GraphicsSettings::Save(g_gfx);
+}
+
 static bool InitD3D() {
     // A playtest stays hidden and in the background, so it never takes the
     // screen or keyboard from the person at the Mac (FNAF_VISIBLE=1 shows it).
@@ -155,7 +180,8 @@ static bool InitD3D() {
     }
     g_window = SDL_CreateWindow("Five Nights at Freddy's",
                                 SCREEN_W, SCREEN_H,
-                                SDL_WINDOW_METAL |
+                                SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE |
+                                    SDL_WINDOW_HIGH_PIXEL_DENSITY |
                                     (hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!g_window) {
         ShowFatalError("Window creation failed", SDL_GetError());
@@ -176,6 +202,8 @@ static bool InitD3D() {
         return false;
     }
     g_debugConsole.Init(&g_text, 128, 18);
+    GraphicsSettings::Load(g_gfx);
+    ApplyGraphicsSettings(false);
     return true;
 }
 static void ShutdownD3D() {
@@ -275,8 +303,22 @@ static void PumpPlatformEvents() {
             event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             g_appRunning = false;
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
-            event.key.scancode == SDL_SCANCODE_ESCAPE)
-            g_escapePressed = true;
+            event.key.scancode == SDL_SCANCODE_ESCAPE) {
+            if (g_gfxOpen) g_gfxOpen = false;      // Esc closes the panel first
+            else g_escapePressed = true;
+        }
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+            switch (event.key.scancode) {
+                case SDL_SCANCODE_G:      g_gfxKey = true; break;
+                case SDL_SCANCODE_F11:    g_f11Key = true; break;
+                case SDL_SCANCODE_UP:     g_gfxNav = 1; break;
+                case SDL_SCANCODE_DOWN:   g_gfxNav = 2; break;
+                case SDL_SCANCODE_LEFT:   g_gfxNav = 3; break;
+                case SDL_SCANCODE_RIGHT:  g_gfxNav = 4; break;
+                case SDL_SCANCODE_RETURN: g_gfxNav = 4; break;
+                default: break;
+            }
+        }
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
             event.key.scancode == SDL_SCANCODE_P)
             g_pauseKey = true;
@@ -1343,7 +1385,7 @@ static void ApplyDevIni() {
 
 int main(int argc, char* argv[]){
     // FIRST line of the log: the version banner.
-    printf("=== FNAF1-Recomp v2.191 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.192 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the app) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1543,7 +1585,7 @@ int main(int argc, char* argv[]){
         int mouseCam = -1;
         static bool barArmed = false;
         if (state != GAME_STATE_PLAYING) barArmed = false;
-        if (!g_devMode && !g_browserMode && !g_achScreen && ms.inside) {
+        if (!g_devMode && !g_browserMode && !g_achScreen && !g_gfxOpen && ms.inside) {
             if (state == GAME_STATE_DISCLAIMER || state == GAME_STATE_INTRO_AD) {
                 if (ms.clicked) gi.cameraToggle = true;
             } else if (state == GAME_STATE_MENU && creepyStartFrames < 0) {
@@ -1583,6 +1625,44 @@ int main(int argc, char* argv[]){
                 }
             }
         }
+        // Graphics panel: G opens it on the title screen or while paused;
+        // F11 toggles fullscreen anywhere. While open it owns the input.
+        if (g_f11Key) {
+            g_f11Key = false;
+            g_gfx.fullscreen = !g_gfx.fullscreen;
+            ApplyGraphicsSettings(true);
+        }
+        if (MacPlaytestActive() && getenv("FNAF_GFX_PANEL") && state == GAME_STATE_MENU &&
+            !g_gfxOpen) { g_gfxOpen = true; g_gfxSel = atoi(getenv("FNAF_GFX_PANEL")) % 4; }   // screenshot aid
+        if (g_gfxKey) {
+            g_gfxKey = false;
+            if (g_gfxOpen) g_gfxOpen = false;
+            else if (state == GAME_STATE_MENU || g_paused) { g_gfxOpen = true; g_gfxSel = 0; }
+        }
+        if (g_gfxOpen && state != GAME_STATE_MENU && !g_paused) g_gfxOpen = false;
+        if (g_gfxOpen) {
+            int step = 0;
+            if (g_gfxNav == 1) g_gfxSel = (g_gfxSel + 3) % 4;
+            else if (g_gfxNav == 2) g_gfxSel = (g_gfxSel + 1) % 4;
+            else if (g_gfxNav == 3) step = -1;
+            else if (g_gfxNav == 4) step = 1;
+            if (ms.inside && (ms.moved || ms.clicked)) {
+                const int row = GameRender::GraphicsRowAt(ms.x, ms.y);
+                if (row >= 0) { g_gfxSel = row; if (ms.clicked) step = 1; }
+            }
+            if (step != 0) {
+                switch (g_gfxSel) {
+                    case 0: g_gfx.vsync = !g_gfx.vsync; break;
+                    case 1: g_gfx.resolution = (g_gfx.resolution + step + GraphicsSettings::RESOLUTION_COUNT) % GraphicsSettings::RESOLUTION_COUNT; break;
+                    case 2: g_gfx.aa = (g_gfx.aa + 1) % GraphicsSettings::AA_COUNT; break;
+                    case 3: g_gfx.fullscreen = !g_gfx.fullscreen; break;
+                }
+                ApplyGraphicsSettings(true);
+            }
+            g_pauseKey = false;
+            gi = GameInput();
+        }
+        g_gfxNav = 0;
         // Escape, as in the original: the newspaper skips to the night card;
         // the night card and "creepy start" ignore it; elsewhere it quits.
         if (g_escapePressed) {
@@ -2082,6 +2162,8 @@ int main(int argc, char* argv[]){
                     g_render.RenderTitle(menu, menu.HasSave(), Progress::StarCount(g_prog));   // v2.7.13
                     // v2.141: the stub screens are gone — the title IS the
                     // original's art (the menu's own Render() is removed)
+                    if(g_gfxOpen) g_render.RenderGraphicsPanel(g_gfx, g_gfxSel);
+                    else g_render.RenderGraphicsHint();
                 }
                 DrawFadeOverlay();
                 FrameEnd();
@@ -2462,6 +2544,7 @@ int main(int argc, char* argv[]){
                 g_render.DrawAchievementToast(g_ach.ToastName());
             }
             if(paused) g_render.RenderPauseOverlay();
+            if(g_gfxOpen && paused) g_render.RenderGraphicsPanel(g_gfx, g_gfxSel);
             DrawFadeOverlay();
             FrameEnd();
         }
