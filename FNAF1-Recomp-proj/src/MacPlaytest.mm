@@ -249,6 +249,51 @@ static void RunMouseScript(const char* state, int frame)
     }
 }
 
+// FNAF_CAMTOUR=1: raise the monitor, then click each camera on the map in turn
+// and capture its feed, round after round.
+static void RunCameraTour(const fnaf::Game& game, int frame)
+{
+    static const int kMapX[11] = { 983, 963, 931, 983, 983, 899, 1089, 1089, 857, 1186, 1195 };
+    static const int kMapY[11] = { 353, 409, 487, 603, 643, 585, 604, 644, 436, 568, 437 };
+    if (frame < 120) return;
+    if (frame == 120 && !game.GetCameras().IsMonitorUp()) {
+        SDL_Event e;
+        SDL_zero(e);
+        e.type = SDL_EVENT_MOUSE_MOTION;
+        e.motion.x = 500; e.motion.y = 400;
+        SDL_PushEvent(&e);
+    }
+    if (frame == 125 && !game.GetCameras().IsMonitorUp()) {
+        SDL_Event e;
+        SDL_zero(e);
+        e.type = SDL_EVENT_MOUSE_MOTION;
+        e.motion.x = 500; e.motion.y = 700;
+        SDL_PushEvent(&e);
+    }
+    const int step = (frame - 180) / 70, at = (frame - 180) % 70;
+    if (frame < 180) return;
+    const int cam = step % 11;
+    int w = 1280, h = 720, count = 0;
+    SDL_Window** windows = SDL_GetWindows(&count);
+    if (windows && count) SDL_GetWindowSize(windows[0], &w, &h);
+    SDL_free(windows);
+    if (at == 0) {
+        SDL_Event e;
+        SDL_zero(e);
+        e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+        e.button.button = SDL_BUTTON_LEFT;
+        e.button.down = true;
+        e.button.x = kMapX[cam] * w / 1280.0f;
+        e.button.y = kMapY[cam] * h / 720.0f;
+        SDL_PushEvent(&e);
+    } else if (at == 40) {
+        char tag[32];
+        std::snprintf(tag, sizeof(tag), "cam%02d_r%d_%s", cam, step / 11,
+                      (int)game.GetCameras().GetCurrentCamera() == cam ? "ok" : "WRONG");
+        Capture(tag);
+    }
+}
+
 void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
                       const fnaf::Game& game, const fnaf::i32* custLevels,
                       fnaf::i32 custSel)
@@ -297,6 +342,9 @@ void MacPlaytestInput(fnaf::GameInput& input, fnaf::GameState state,
         else if (custLevels[custSel] > want[custSel]) input.cameraLeft = true;
         else if (std::memcmp(want, custLevels, sizeof(want))) input.cameraDown = true;
         else input.cameraToggle = true;
+    } else if (state == fnaf::GAME_STATE_PLAYING &&
+               MacPlaytestFlag("FNAF_CAMTOUR")) {
+        RunCameraTour(game, frame);
     } else if (state == fnaf::GAME_STATE_PLAYING &&
                MacPlaytestFlag("FNAF_HOLD_CAM")) {
         // raise the monitor and stay on Pirate Cove

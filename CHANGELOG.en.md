@@ -3,6 +3,14 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.188 — night card: the blip flash plays once
+
+- The night card ("12:00 AM / 1st Night") looped the white-noise blip frames
+  for the whole card, which showed as large flashing white bars. The dump's
+  "blip flash" object plays its 11 frames once (45 fps, about 0.24 s) and is
+  destroyed, leaving the card on black (all platforms).
+- Playtest: `FNAF_CAMTOUR=1` clicks through all 11 cameras and captures each.
+
 ## v2.187 — macOS mouse controls
 
 - The mouse plays the game as in the original: edge hover pans the office, the

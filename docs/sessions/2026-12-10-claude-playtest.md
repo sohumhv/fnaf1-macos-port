@@ -129,3 +129,12 @@ and down from the bar, camera choice on the map, hover pan to the right, and
 Custom Night arrows and READY (night 7 started). The mute call click and the
 nose were checked only by the unit test of their areas, and nobody has used a
 real mouse yet.
+
+## Follow-up, v2.188: night card flash, camera tour
+
+The night card repeated the blip-flash frames for its whole length. The dump
+plays them once (about 0.24 s) and destroys the object; fixed and checked with
+captures every 4 frames. `FNAF_CAMTOUR=1` with `FNAF_CUSTOM=20,20,20,20` and
+night 7 clicked each of the 11 cameras six times; every click selected the
+right camera and all eleven feeds drew with their labels. Nothing was compared
+with an original screenshot, so brightness of the feeds is still unchecked.

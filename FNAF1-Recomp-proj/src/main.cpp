@@ -1607,7 +1607,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.187 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.188 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1642,7 +1642,7 @@ int main(int argc, char* argv[]){
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.187 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.188 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
@@ -2537,7 +2537,7 @@ int main(int argc, char* argv[]){
 
         // ---------------- NIGHT START (title card + phone) ----------------
         if(state==GAME_STATE_NIGHT_START){
-            if(FrameBegin(D3DCOLOR_XRGB(4,4,10))){
+            if(FrameBegin(D3DCOLOR_XRGB(0,0,0))){   // frame background 0,0,0
                 g_render.RenderNightStart(game.GetCurrentNight());
                 DrawFadeOverlay();
                 FrameEnd();

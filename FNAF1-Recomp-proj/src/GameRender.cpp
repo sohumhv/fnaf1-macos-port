@@ -178,7 +178,6 @@ static u32 TitleWinHash(u32 win) {
 }
 
 // White-noise blip flash cycle (object "blip flash", what-day/died frames)
-static const int BLIP_FRAMES[9] = { 4, 6, 8, 9, 10, 21, 22, 23, 25 };
 
 // Menu flicker overlays (object "blip flash 2" on the title frame)
 static const int MENU_BLIP[7] = { 430, 434, 435, 436, 437, 438, 439 };
@@ -465,7 +464,7 @@ f32 GameRender::MeasureStripText(const SpriteStrip& strip, const char* text, flo
 GameRender::GameRender()
     : m_batch(0), m_text(0), m_pak(0)
     , m_time(0.0f)
-    , m_lookDir(0.0f), m_panX(0.0f)
+    , m_lookDir(0.0f), m_panX(0.0f), m_cardStart(0.0f), m_cardLast(-10.0f)
     , m_camHighlight(-1)
     , m_cacheCount(0)
 {
@@ -924,12 +923,18 @@ void GameRender::RenderNightStart(i32 night) {
     if (night < 1) night = 1;
     if (night > 7) night = 7;
 
-    // white-noise flash background (blip flash anim, ~12 fps)
-    const int bf = BLIP_FRAMES[((int)(m_time * 12.0f)) % 9];
-    DrawFrame(bf, 0, 0, SCREEN_W, SCREEN_H, 0xFFFFFFFF);
+    // The card comes up on black. Dump frame 2 "what day": the "blip flash"
+    // object (frames 23,23,23,4,25,6,8,9,10,21,22 at speed 75 = 45 fps) is
+    // created at frame start, plays ONCE over the card and is destroyed
+    // (group 1). It was looped for the whole card, which showed as flashing
+    // bars. A gap between calls means a new card.
+    if (m_time - m_cardLast > 0.25f) m_cardStart = m_time;
+    m_cardLast = m_time;
+    const f32 t = m_time - m_cardStart;
 
     // the card itself (hotspot-centered at instance (646,318))
     DrawInstance(NIGHT_CARDS[night], 646.0f, 318.0f, 0xFFFFFFFF, false);
+    RenderDiedBurst(t);   // the same 11-frame blip pass
 }
 
 // ------------------------------------------------------------
