@@ -27,6 +27,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp -f "$BIN" "$APP/Contents/MacOS/fnaf_macos"
 # SDL_GetBasePath() is Contents/Resources inside a bundle.
 cp -f "$PAK" "$APP/Contents/Resources/fnaf1.pak"
+python3 "$(dirname "$0")/make_app_icon.py" "$APP/Contents/Resources/AppIcon.icns"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -36,6 +37,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>local.fnaf1recomp</string>
     <key>CFBundleName</key><string>Five Nights at Freddy's</string>
     <key>CFBundleDisplayName</key><string>Five Nights at Freddy's</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>2.192</string>
     <key>NSHighResolutionCapable</key><true/>
