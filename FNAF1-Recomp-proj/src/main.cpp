@@ -322,7 +322,9 @@ static void PumpPlatformEvents() {
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
             event.key.scancode == SDL_SCANCODE_P)
             g_pauseKey = true;
-        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && !MacPlaytestActive())
+        if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+             event.type == SDL_EVENT_WINDOW_MINIMIZED ||
+             event.type == SDL_EVENT_WINDOW_HIDDEN) && !MacPlaytestActive())
             g_focusLost = true;   // pauses a running night when you switch away
         int windowW = 0, windowH = 0;
         SDL_GetWindowSize(g_window, &windowW, &windowH);
@@ -1385,7 +1387,7 @@ static void ApplyDevIni() {
 
 int main(int argc, char* argv[]){
     // FIRST line of the log: the version banner.
-    printf("=== FNAF1-Recomp v2.192 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.193 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the app) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1663,12 +1665,13 @@ int main(int argc, char* argv[]){
             gi = GameInput();
         }
         g_gfxNav = 0;
-        // Escape, as in the original: the newspaper skips to the night card;
-        // the night card and "creepy start" ignore it; elsewhere it quits.
+        // Escape never quits (Cmd+Q or the window's close button do): during a
+        // night it pauses and resumes, and the newspaper still skips to the
+        // night card.
         if (g_escapePressed) {
             g_escapePressed = false;
             if (state == GAME_STATE_INTRO_AD) gi.cameraToggle = true;
-            else if (state != GAME_STATE_NIGHT_START && creepyStartFrames < 0) break;
+            else if (state == GAME_STATE_PLAYING) g_pauseKey = true;
         }
         // playtest: FNAF_SCARE forces one scare 3 s into the night
         if (MacPlaytestActive() && state == GAME_STATE_PLAYING &&
@@ -2399,8 +2402,8 @@ int main(int argc, char* argv[]){
             }
             // v2.62: the official FNAF1 console scheme for the monitor —
             // A raises it; in camera mode the D-pad moves a PRE-SELECTION
-            // over the cam strip and A confirms the switch; B exits camera
-            // mode. (Was: the D-pad switched instantly and A lowered.)
+            // over the cam strip and A confirms the switch (A on the camera
+            // already showing lowers the monitor); B also exits camera mode.
             if(game.GetCameras().IsMonitorUp()){
                 if(gi.back){
                     game.SetCameraUp(false);
@@ -2421,8 +2424,16 @@ int main(int argc, char* argv[]){
                     if(gi.cameraDown || gi.cameraRight)
                         idx = (idx + 1) % cameraSequenceLen;
                     s_camHighlight = (int)cameraSequence[idx];
-                    if(gi.cameraToggle && s_camHighlight != (int)game.GetCameras().GetCurrentCamera())
-                        game.SwitchCamera((CameraId)s_camHighlight);
+                    if(gi.cameraToggle){
+                        // A / Space on a different camera switches to it; on the
+                        // camera already showing it lowers the monitor.
+                        if(s_camHighlight != (int)game.GetCameras().GetCurrentCamera()){
+                            game.SwitchCamera((CameraId)s_camHighlight);
+                        } else {
+                            game.SetCameraUp(false);
+                            s_camHighlight = -1;
+                        }
+                    }
                 }
             } else if(gi.cameraToggle){
                 game.ToggleCamera();       // A raises the monitor

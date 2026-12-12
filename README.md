@@ -78,10 +78,9 @@ Night arrows are clickable, and a click skips the warning and the newspaper.
 | Left / right door light | Q / E | LB / RB |
 | Left / right door (press to toggle) | 1 / 2 | LT / RT |
 | Confirm on the title | Return | Start |
-| Pause (while paused, Backspace quits to the title) | P or Return | Start |
+| Pause or resume (while paused, Backspace quits to the title) | Esc, P or Return | Start |
 | Back (mutes the phone call) | Backspace | B |
 | X / Y buttons | F / R | X / Y |
-| Quit, as in the original (skips the newspaper) | Escape | |
 | Graphics settings (title screen or paused) | G | |
 | Fullscreen | F11 | |
 

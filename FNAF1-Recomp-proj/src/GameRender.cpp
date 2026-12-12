@@ -1684,7 +1684,7 @@ void GameRender::RenderPauseOverlay() {
     if (!m_batch || !m_text) return;
     DrawSolidRect(0.0f, 0.0f, SCREEN_W, SCREEN_H, 0xA0000000u);
     m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 330, "PAUSED", 0xFFFFFFFF);
-    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 372, "P or Return: resume    Backspace: quit to title", 0xFFC8C8C8);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 372, "Esc, P or Return: resume    Backspace: quit to title", 0xFFC8C8C8);
     m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 414, "G: graphics settings", 0xFFC8C8C8);
 }
 

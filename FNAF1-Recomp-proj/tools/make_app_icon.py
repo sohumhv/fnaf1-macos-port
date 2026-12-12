@@ -1,10 +1,33 @@
 #!/usr/bin/env python3
-"""Draws the app icon (an original design: a dark office with a lit desk lamp
-and the numeral 1) and writes AppIcon.icns. Usage: make_app_icon.py <out.icns>"""
+"""Writes AppIcon.icns. Usage: make_app_icon.py <out.icns> [game-image.png]
+
+With a game image (one of the frames extracted from your own copy of the game,
+for example Images/502.png) the icon is that picture cropped square around the
+face. Without one it draws a plain placeholder. The icon is built on your
+machine and is never committed."""
 import os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+def from_game_image(path, size):
+    src = Image.open(path).convert("RGBA")
+    w, h = src.size
+    side = h
+    cx = int(w * 0.40)
+    left = max(0, min(w - side, cx - side // 2))
+    top = 0
+    crop = src.crop((left, top, left + side, top + side)).resize((size * 4, size * 4), Image.LANCZOS)
+    s = size * 4
+    mask = Image.new("L", (s, s), 0)
+    inset = int(s * 0.04)
+    ImageDraw.Draw(mask).rounded_rectangle((inset, inset, s - inset, s - inset), int(s * 0.2237), fill=255)
+    out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    out.paste(crop, (0, 0), mask)
+    return out.resize((size, size), Image.LANCZOS)
+
+
 def draw(size):
+    if SOURCE:
+        return from_game_image(SOURCE, size)
     s = size * 4
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -34,6 +57,7 @@ def draw(size):
     return clipped.resize((size, size), Image.LANCZOS)
 
 out = sys.argv[1]
+SOURCE = sys.argv[2] if len(sys.argv) > 2 and os.path.exists(sys.argv[2]) else None
 with tempfile.TemporaryDirectory() as tmp:
     iconset = os.path.join(tmp, "AppIcon.iconset"); os.mkdir(iconset)
     for base in (16, 32, 128, 256, 512):

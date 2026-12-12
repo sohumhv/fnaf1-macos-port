@@ -2,6 +2,17 @@
 
 What changed in the native macOS port, newest first.
 
+## v2.193 — Space closes the monitor, Esc pauses, app icon
+
+- Space (A on a pad) on the camera already showing lowers the monitor; on a
+  different pre-selected camera it still switches to it.
+- Escape no longer quits: it pauses and resumes a night (it still skips the
+  newspaper). Switching away from the window or minimizing pauses. Quit with
+  Cmd+Q or the window's close button.
+- The app gets an icon built at install time from a frame of your own game
+  copy (`ICON_IMAGE`, default the Freddy close-up `Images/499.png`), or a
+  plain placeholder if none is found. No game art is committed.
+
 ## v2.192 — graphics options, Metal frame pipeline, source cleanup
 
 - Graphics settings (press G on the title screen or while paused; F11 toggles
