@@ -10,7 +10,6 @@ The MIT License in LICENSE covers only the original source code of this
 repository. It grants no rights to the games, their assets or their marks.
 
 Third-party material:
-- include/SMC.h: adapted from Lightshow by DerfJagged, which uses smc.h
 - fonts/Fonts: the free substitute faces for the Clickteam fonts the
   games ask for (Cinzel, Cinzel Decorative, EB Garamond, LCD Solid,
   Lato, PT Sans Narrow, Roboto, DejaVu, Noto, Liberation, Comic Neue,
@@ -22,5 +21,3 @@ Third-party material:
   from C:\Windows\Fonts for the build machine. They are NOT committed -
   they are listed in .gitignore and only the mapping and the instructions
   are in the repository.
-- Xbox 360 XDK headers and libraries are not included. They are proprietary
-  to Microsoft and require your own license.

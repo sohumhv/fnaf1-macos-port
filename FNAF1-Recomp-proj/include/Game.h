@@ -40,7 +40,7 @@ public:
     // counters on night 7). Call after Init(7)-equivalent setup.
     void InitCustomNight(const i32 levels[4]);
 
-    // v2.74: the dashboard's date — the dump's frame 3 groups 431-433
+    // v2.74: the system date — the dump's frame 3 groups 431-433
     // dress the office for Halloween (month 10, day 31): the "lights"
     // (img 608) and the desk pumpkin (obj 148, anim 628-635) show while
     // the camera is down; any other date hides them.
@@ -136,7 +136,7 @@ private:
     PowerSystem   m_power;
     DoorSystem    m_doors;
     CameraSystem  m_cameras;
-    bool m_halloween;        // v2.74: the dashboard is on Oct 31 (the dump's
+    bool m_halloween;        // v2.74: the system date is Oct 31 (the dump's
                               // date events: the office gets its Halloween
                               // dressing — the lights + the desk pumpkin)
     AnimatronicAI  m_ai;

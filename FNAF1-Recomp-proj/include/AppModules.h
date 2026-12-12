@@ -4,14 +4,14 @@
  *   FNaF1Module — FNAF 1. Stage 1: the game still runs directly from
  *     main.cpp (its state machine, Game/GameRender, sounds and save are
  *     all live there); this module records the contract and migrates
- *     piece by piece (docs/ARCHITECTURE.md, "Migration").
+ *     piece by piece.
  *   FNaF2Module / FNaF3Module / FNaF4Module / SLModule — each game has
  *     its OWN adapter header + source now (v2.167): FNaF2Module.h,
  *     FNaF3Module.h, FNaF4Module.h, SLModule.h.
  *   FNaFWorldModule / FuryRageModule / FIS2Module — already their own.
  *
  * Activation: AppRegistry (src/AppRegistry.cpp). FNAF1 has priority;
- * a boot selector comes later (ARCHITECTURE.md, stage 5).
+ * a boot selector comes later.
  */
 
 #ifndef FNAF_APP_MODULES_H

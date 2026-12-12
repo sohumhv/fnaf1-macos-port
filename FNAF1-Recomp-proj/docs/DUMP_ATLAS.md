@@ -5,7 +5,7 @@ The FNAF1 (v1.132) dump, completely mapped (v2.52)
 
 Companion docs: AI_MECHANICS.md (AI/power flow), CAMERA_FINDINGS.md
 (viewing-id evidence), TABLET_FLIP.md, OFFICE_FX.md, OVERLAY_MAP.md,
-SAVES_XCONTENT.md. This file is the "map of the map": read-dump literacy,
+This file is the "map of the map": read-dump literacy,
 the corrected frame graph, every frame's layout+logic, and the object /
 animation / sound tables.
 

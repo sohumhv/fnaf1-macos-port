@@ -1,5 +1,5 @@
 /**
- * PakLoader.h: Xbox 360 .pak loader (Big-Endian)
+ * PakLoader.h: .pak loader
  * VS2010 compatible
  */
 
@@ -20,7 +20,7 @@ struct PakLoadedTexture {
     u32 alignedHeight;
     u32 format;
     // v2.29 streaming mode: where the blob lives in the pak file and whether
-    // the D3D texture has been created yet (lazy GPU upload).
+    // the Metal texture has been created yet (lazy GPU upload).
     u32 fileOff;
     u32 dataSize;
     bool gpuReady;
@@ -58,17 +58,17 @@ public:
     // Header + tables + name pool stay resident (a few dozen KB); the
     // tex/snd DATA is never read up front:
     //   * textures — created/uploaded on the first FindTexture, source
-    //     blob freed right after (UMA: once it is in the D3D texture it
+    //     blob freed right after (UMA: once it is in the Metal texture it
     //     lives in the same 512 MB pool the GPU reads);
     //   * sounds — read + normalized (RIFF peel / byte order / 8-bit
     //     expand) on the first FindSound; fmt=2 keeps the complete blob so
     //     AudioSystem can decode it with dr_mp3/dr_wav on playback;
     //   * PreloadAsync() pushes a set of texture names to a background
-    //     thread (XDK) so a room-to-room transition pulls the next
+    //     thread so a room-to-room transition pulls the next
     //     room's assets while the frame renders. PC builds fall back to
     //     synchronous loads.
     // FNAF1/2/3/4 stay on the eager Load() — their paks fit comfortably.
-    // The SL module (stage 7 in docs/ARCHITECTURE.md) activates this.
+    // The SL module activates this.
     bool LoadStreaming(const char* pakPath, void* device);
 
     // v2.29: queue names for background ensure-loaded (streaming mode only;
@@ -140,7 +140,7 @@ private:
     void* m_file;            // FILE* of the open pak (streaming mode)
     bool  m_streaming;
     bool  m_swapAll;         // pak-wide PCM byte-order verdict (mini-vote at load)
-    // background preload (XDK): ring queues of texture AND sound indices +
+    // background preload: ring queues of texture AND sound indices +
     // worker. v2.81: sounds ride the same async lane (a room's blobs used to
     // be read synchronously on the first Play — a mid-room hitch).
     void  EnsureTextureLoaded(int idx);
@@ -151,14 +151,14 @@ private:
     void  PickVoteCandidates();                 // choose sounds for the mini-vote
     int   m_voteIdx[8];                         // candidate sounds for the vote
     int   m_voteCount;
-    void* m_thread;                             // HANDLE (XDK)
-    void* m_wakeEvent;                          // HANDLE (XDK)
-    void* m_cs;                                 // CRITICAL_SECTION* (XDK): the queues
+    void* m_thread;                             // HANDLE
+    void* m_wakeEvent;                          // HANDLE
+    void* m_cs;                                 // CRITICAL_SECTION*: the queues
     void* m_loadCs;                             // v2.81: serializes the ensure
                                                 // bodies — the render thread and
                                                 // the worker used to be able to
                                                 // load the SAME blob concurrently
-                                                // (double read + a D3D race)
+                                                // (double read + a GPU-upload race)
     volatile long m_queue[512];                 // texture indices (v2.78: was
                                                 // 64 — a whole SL room is up to
                                                 // ~200 textures and overflowed)
@@ -167,7 +167,7 @@ private:
     volatile long m_sndQueue[512];              // v2.81: sound indices
     volatile int  m_sQHead, m_sQTail;
     volatile bool m_quit;
-    static unsigned long PreloadThreadStatic(void* param); // XDK worker
+    static unsigned long PreloadThreadStatic(void* param); // worker
     void PreloadThreadRun();
 };
 

@@ -1,6 +1,6 @@
 /**
  * Five Nights at Freddy's 1 -- Recompilation
- * main.cpp: Xbox 360 D3D9/XAudio2 and macOS SDL3/Metal application flow
+ * main.cpp: SDL3/Metal application flow
  *
  * Boot flow (mirrors the original frame graph):
  *   DISCLAIMER (title frame String obj 0 + static) -> TITLE (bg img_431,
@@ -44,7 +44,7 @@ typedef const wchar_t* LPCWSTR;
 static void Sleep(unsigned int ms) {
     if (ms == 16) MacPaceFrame(); else SDL_Delay(ms);
 }
-#include "PlatformCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
+#include "PlatformCompat.h"   // Snprintf
 #define PlatformSleepMs(ms) Sleep(ms)
 static bool g_appRunning = true;
 static bool g_escapePressed = false;
@@ -76,15 +76,15 @@ static bool              g_showConsole = false; // v2.111: the on-screen debug c
 // v2.111: dev.ini — the per-console dev flags (the parser is in
 // include/DevIni.h; this is the file reader).
 // ============================================================
-// The file sits next to the XEX (game:\dev.ini) and is read once at boot.
+// The file sits next to the executable (dev.ini) and is read once at boot.
 // EVERY flag has its code default, and a key that is not in the file — or
 // whose value is not understood — KEEPS that default: the config only
 // ever changes what it names.
 static DevIniFlags g_devIni;
 static bool         g_devIniLoaded = false;
 
-// Reads the dev.ini that sits NEXT TO THE GAME — the XEX's own directory
-// ("game:\"). Nowhere else: a dev.ini on some dashboard volume or in the
+// Reads the dev.ini that sits NEXT TO THE GAME (the executable's directory).
+// // Nowhere else: a dev.ini in the
 // current directory must not silently configure the game. A missing file
 // is not an error — every flag simply keeps its default.
 static void ReadDevIni() {
@@ -332,33 +332,22 @@ static bool SysPrompt(const wchar_t* title, const wchar_t* text,
     return true;
 }
 
-// v2.35: a clean exit to the Xbox dashboard. exit(0) on XDK tears the
-// process down abruptly (the kernel logs threads dying with code 0 — the
-// "core falls" the user saw); XLaunchNewImage(NULL) relaunches the system
-// dashboard instead. Exception: Golden Freddy's force-close keeps exit(0)
-// on purpose (it mirrors the original's abrupt close).
-static void ExitToDashboard() {
-    // v2.97: XLaunchNewImage kills the process WITHOUT the CRT shutdown, so
-    // an atexit handler would never run — hand the Ring of Light back to the
-    // dashboard BEFORE the image switch (otherwise our last state sticks).
+// A clean exit: leave the main loop. (Golden Freddy's force-close keeps
+// exit(0) on purpose — it mirrors the original's abrupt close.)
+static void ExitApp() {
     g_appRunning = false;
-}
-
-// v2.97: CRT-managed exits (return from main, the deliberate exit(0) force
-// close) DO run atexit — restore the ring there too.
-static void RolRestoreAtExit(){
 }
 
 static bool ShowPakErrorScreen(){
     static bool shown = false;
-    if (shown) { ExitToDashboard(); return false; }
+    if (shown) { ExitApp(); return false; }
     shown = true;
     LPCWSTR wszTitle = L"fnaf1.pak NOT FOUND";
     LPCWSTR wszText  = L"The game requires fnaf1.pak\nPlace it next to the application.";
     LPCWSTR awszButtons[] = { L"OK" };
     DWORD pressed = 0;
     SysPrompt(wszTitle, wszText, awszButtons, 1, 0, XMB_ERRORICON, &pressed);
-    ExitToDashboard();
+    ExitApp();
     return false;
 }
 
@@ -370,7 +359,7 @@ static f32  s_lastPower=-1.0f;
 static bool s_phonePlaying = false;   // voiceover active (for MUTE CALL blink)
 static bool s_phoneMuted = false;     // player muted the call
 
-// v2.7.13: persistent progress (fnaf_save.bin next to the XEX) + the
+// v2.7.13: persistent progress (fnaf_save.bin next to the app) + the
 // title-menu refresh (Continue target, unlock caps, stars) built from it.
 static GameProgress g_prog;
 static Achievements g_ach;      // v2.14: in-game achievements (auto-loaded at boot)
@@ -836,9 +825,6 @@ void OnJumpscare(AnimatronicId anim){
         g_audio.Play(&g_pak, (anim == ANIM_COUNT) ? Snd::XSCREAM2 : Snd::XSCREAM, false, 1.0f);
     }
     g_audio.Stop(Snd::WHISPERING);   // v2.46: the office whisper dies with the kill
-    // v2.37: the pad shakes at FULL force for the whole scare (both motors)
-    // v2.97: the WHOLE Ring of Light goes RED for the scare — restored on
-    // game-over (OnGameOver) / 6 AM (OnNightComplete).
     g_debugConsole.Print("SCARE %s begin", nm);
     // v2.23: no "lives" system — the original has none. A death just returns
     // to the title and Continue retries the same (unlocked) night; progress is
@@ -879,7 +865,6 @@ void OnPowerOutSteps(){
 void OnPowerOutBlack(){ g_audio.Stop(Snd::BUZZ_FAN); }
 void OnNightComplete(i32 night){
     printf("\n6 AM -- Night %d Complete!\n",night);
-    // v2.97: survived — hand the Ring of Light back to the dash default
     g_audio.StopAll();
     // chimes start immediately (frame "next day" group 1); the kids cheer
     // fires on the roll-landing edge in main (v2.7.13)
@@ -1187,7 +1172,7 @@ static BootPakInfo ProbePak(const char* pakName) {
     return info;
 }
 
-// "241.9 MB" — the XDK's CRT printf has no float support, so the size is
+// "241.9 MB" — the size is
 // formatted by hand.
 static void FormatPakSize(u32 bytes, char* out, int outLen) {
     const u32 mb = bytes / (1024u * 1024u);
@@ -1357,14 +1342,9 @@ static void ApplyDevIni() {
 
 
 int main(int argc, char* argv[]){
-    // v2.97: FIRST of all — return the Ring of Light if we die a CRT death
-    // (exit(0) paths); the XLaunchNewImage path is covered in ExitToDashboard.
-    atexit(RolRestoreAtExit);
-    // v2.7.4: FIRST line of the log -- proves which sources are actually in
-    // the running XEX (settles "for VS it's as if the files didn't change":
-    // check this line or run APPLY_PATCH.bat from the minipatch)
+    // FIRST line of the log: the version banner.
     printf("=== FNAF1-Recomp v2.191 built %s %s ===\n", __DATE__, __TIME__);
-    // v2.111: dev.ini (next to the XEX) — read once, before anything else.
+    // v2.111: dev.ini (next to the app) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
     ApplyDevIni();
@@ -1402,9 +1382,6 @@ int main(int argc, char* argv[]){
                              g_devIni.analog, g_devIni.holdlights,
                              g_devIni.browser, g_devIni.tuner, g_devIni.camflash);
     }
-    // v2.97: the SMC Ring of Light is initialised when FNAF1 actually
-    // starts (see the module branch in the main loop) — the boot selector
-    // and the other modules never touch the ring.
     // v2.28: the app shell addresses the game through the AppModule contract
     // v2.29: SOFT pak scan — probe every module's bundle at the canonical
     // location, report each, and park the active module on one that exists
@@ -1428,10 +1405,7 @@ int main(int argc, char* argv[]){
     g_debugConsole.Print("Module: %s (%s)", AppRegistry_Active()->Name(),
                          AppRegistry_Active()->PakName());
 
-    // v2.30: dev override for the per-game XEX work — a command-line arg
-    // naming a module ("fnaf2"/"fnaf3"/"fnaf4"/"sl") activates it after
-    // the scan (Xenia/debugger args; the console launcher will pick the
-    // XEX itself once the per-game builds exist).
+    // Dev override: a command-line arg naming a module activates it.
     for (int ai = 1; ai < argc; ++ai) {
         for (i32 m = 0; m < AppRegistry_Count(); ++m) {
             AppModule* mm = AppRegistry_Get(m);
@@ -1453,9 +1427,7 @@ int main(int argc, char* argv[]){
         }
     }
 
-    // Try load the ACTIVE module's pak from Xbox 360 canonical locations
-    // (game:\ is XEX directory; e:\/hdd:\ are common on JTAG/RGH dashboards
-    // like FSD or Aurora — re-enable those variants when needed)
+    // Load the pak that sits next to the executable.
     char pakPath[1024];
     const char* basePath = SDL_GetBasePath();
     Snprintf(pakPath, sizeof(pakPath), "%s%s",
@@ -1481,13 +1453,7 @@ int main(int argc, char* argv[]){
         printf("Pak sounds: riff=%d swapped=%d 8bit=%d\n",
                g_pak.GetSndRiffCount(),g_pak.GetSndSwappedCount(),g_pak.GetSnd8bitCount());
 
-        // v2.7.4: byte-order probe -- first 8 payload bytes of the two first
-        // bank sounds. Reference table in docs/EXE_VERSION.md:
-        //   correct 360 build : FF 86 00 8D FF 76 00 AA  (ColdPresc B)
-        //                       FE 86 00 8F 01 EC 01 64  (BallastHumMedium2)
-        //   pre-v2.7 build    : 86 FF 8D 00 76 FF AA 00 / 86 FE 8F 00 EC 01 64 01
-        // If the log matches the second row, the running XEX has the OLD
-        // PakLoader (that is the remaining noise on the console).
+        // Byte-order probe: first 8 payload bytes of the two first bank sounds.
         for(int si=0; si<2 && si<g_pak.GetSoundCount(); ++si){
             PakLoadedSound* s = g_pak.GetSound(si);
             if(s && s->data && s->dataSize>=8){
@@ -1657,7 +1623,7 @@ int main(int argc, char* argv[]){
         // No game reads the button, so it cannot collide with anything.
         if (gi.guidePressed) {
             g_audio.StopAll();
-            ExitToDashboard();
+            ExitApp();
             break;
         }
 
@@ -1712,7 +1678,7 @@ int main(int argc, char* argv[]){
             // forever.
             if (m->WantsExit()) {
                 g_audio.StopAll();
-                ExitToDashboard();
+                ExitApp();
                 break;   // leave the loop
             }
             if (strcmp(AppRegistry_Active()->Name(), "FNAF1") != 0) {

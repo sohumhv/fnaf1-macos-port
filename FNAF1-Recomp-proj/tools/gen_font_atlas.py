@@ -188,7 +188,7 @@ def emit_header(png_bytes, faces, all_advances, out_path):
     lines.append(" *")
     lines.append(" *   - the per-face, per-glyph advance is in g_fontAdvances[][]")
     lines.append(" *   - the face names are in g_fontFaceNames[]")
-    lines.append(" *   - decoded at runtime by the Xbox D3DX or macOS ImageIO backend")
+    lines.append(" *   - decoded at runtime by the macOS ImageIO backend")
     lines.append(" */")
     lines.append("#pragma once")
     lines.append("")

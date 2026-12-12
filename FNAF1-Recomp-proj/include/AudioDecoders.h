@@ -1,10 +1,10 @@
 /**
- * AudioDecoders.h: in-game compressed-audio decoding for XAudio2.
+ * AudioDecoders.h: in-game compressed-audio decoding.
  *
  * The pak keeps ordinary PCM on the existing PakLoader path. Passthrough
  * RIFF/WAVE and MPEG Layer III blobs are decoded here, on first playback.
  * The returned allocation belongs to the caller and remains valid until
- * FreeDecodedAudio() is called (after the XAudio2 voice is destroyed).
+ * FreeDecodedAudio() is called (after the audio stream is destroyed).
  */
 
 #ifndef FNAF_AUDIO_DECODERS_H

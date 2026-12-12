@@ -1,7 +1,7 @@
 /**
- * DevIni.h — v2.111: the dev.ini parser (the per-console dev flags).
+ * DevIni.h — v2.111: the dev.ini parser (the dev flags).
  *
- * The file sits next to the XEX (game:\dev.ini) and is read once at boot:
+ * The file sits next to the executable (dev.ini) and is read once at boot:
  *
  *   console=1      on-screen debug console (Usage/Tick log)
  *   devmenu=1      the DEV menu (Start+B toggles it anyway)

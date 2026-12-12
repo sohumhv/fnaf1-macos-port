@@ -1,6 +1,6 @@
 # FNAF-Recomp-FontPack 1.0 (starter bundle)
 
-This is a redistributable *candidate* font bundle for the FNAF Xbox 360 Recomp project. It contains actual TTF/OTF files copied from installed open-font packages, license notices, and a mapping from the supplied Clickteam face inventory to candidate replacements.
+This is a redistributable *candidate* font bundle for the FNAF1 macOS port. It contains actual TTF/OTF files copied from installed open-font packages, license notices, and a mapping from the supplied Clickteam face inventory to candidate replacements.
 
 ## Important
 

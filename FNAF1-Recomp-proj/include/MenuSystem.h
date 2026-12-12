@@ -6,7 +6,6 @@
  * placeholders) are GONE — they were never used. The title is the
  * original's art only; the hidden dev entry stays (Start+B opens it too).
  *
- * Xbox 360: XInput + D3D9 TextRenderer
  * PC: GetAsyncKeyState + printf fallback
  */
 

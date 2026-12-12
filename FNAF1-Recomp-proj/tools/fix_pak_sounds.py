@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-fix_pak_sounds.py — v2.6 sound fixer for fnaf1.pak (Xbox 360 recomp).
+fix_pak_sounds.py — v2.6 sound fixer for fnaf1.pak.
 
 The pak container is big-endian (header fields BE32, texture blobs stored
 with byte-swapped DXT words). Depending on which tool wrote a given pak,

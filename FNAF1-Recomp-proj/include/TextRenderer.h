@@ -1,10 +1,8 @@
 /**
  * Five Nights at Freddy's 1 -- Recompilation
- * TextRenderer.h: bitmap-font text rendering for Xbox 360 and macOS
+ * TextRenderer.h: bitmap-font text rendering for macOS
  *
- * The XDK has no ID3DXFont and no GDI -- the previous stub version of this
- * class drew NOTHING, which contributed to the "black screen". v2.2 renders
- * real text: an embedded RGBA atlas (ASCII 32..126) is decoded by the
+ * Text is drawn from an embedded RGBA atlas (ASCII 32..126) is decoded by the
  * platform backend, then each character is batched as a white-glyph quad
  * through fnaf::SpriteBatch and tinted by the requested color.
  */

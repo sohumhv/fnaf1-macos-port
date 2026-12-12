@@ -3,7 +3,7 @@
 #include <cstring>
 
 // The game already has the compressed bytes in memory; do not pull stdio,
-// wchar file APIs, or host SIMD assumptions into the Xbox 360 build.
+// wchar file APIs, or host SIMD assumptions into the build.
 #define DR_WAV_NO_STDIO
 #define DR_WAV_NO_WCHAR
 #define DR_WAV_IMPLEMENTATION

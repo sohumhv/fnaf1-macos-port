@@ -2,7 +2,7 @@
  * Five Nights at Freddy's 1 — Recompilation
  * Types.h: Core type definitions, enums, and constants
  * 
- * Compatible with C++11 and Xbox 360 XDK.
+ * Plain C++ (C++98-compatible).
  * This file contains ALL fundamental game types used throughout the engine.
  */
 

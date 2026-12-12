@@ -1,5 +1,5 @@
 /**
- * PakLoader.cpp: Xbox 360 .pak loader
+ * PakLoader.cpp: .pak loader
  */
 
 #include "PakLoader.h"
@@ -101,7 +101,7 @@ PakLoader::PakLoader()
 //      loud edge-case sound cannot flip the decision, and the literal
 //      white-noise loops (static/static2) do not vote;
 //    * 8-bit payloads are expanded to 16-bit into owned buffers
-//      (XAudio2 2.x on the 360 has no 8-bit sample format).
+//      (the mixer takes 16-bit samples only).
 // =====================================================================
 
 static u32 SndRdLE32(const u8* p) {
@@ -310,7 +310,7 @@ void PakLoader::NormalizeSounds() {
         if (!s.data || s.dataSize == 0) { s.format = 1; continue; }
 
         // fmt = 2 keeps its complete blob and is decoded by AudioSystem;
-        // compressed bytes must never reach XAudio2 as raw PCM.
+        // compressed bytes must never reach the mixer as raw PCM.
         // (Mirrors the streaming path's NormalizeOne check.)
         if (s.pakFmt != 0) { s.format = 1; continue; }
 
@@ -422,7 +422,7 @@ bool PakLoader::Load(const char* pakPath, void* device)
     Unload();
     m_device = device;
 
-    // Load file into memory (Xbox: use fopen, for large pak use XPhysicalAlloc)
+    // Load file into memory
     FILE* f = fopen(pakPath, "rb");
     if (!f) return false;
     fseek(f, 0, SEEK_END);
@@ -525,7 +525,7 @@ bool PakLoader::Load(const char* pakPath, void* device)
 
     // v2.6: normalize the sound bank into plain little-endian PCM16
     // (peel RIFF headers, fix byte order, expand 8-bit) so AudioSystem
-    // can submit every entry to XAudio2 as-is.
+    // can submit every entry to the mixer as-is.
     NormalizeSounds();
 
     (void)stringsOffset; (void)dataOffset;
@@ -535,10 +535,8 @@ bool PakLoader::Load(const char* pakPath, void* device)
 // =====================================================================
 //  v2.29 STREAMING MODE ("sliding over the file") — built for SL
 //  -------------------------------------------------------------------
-//  The games run from HDD (RGH/JTAG) and the 360's CPU and GPU share
-//  one 512 MB UMA pool. FNAF1/2/3/4 paks fit and stay on the eager
-//  Load(); Sister Location's pak is ~1.5 GB — eager is impossible, so
-//  its module will boot through LoadStreaming(): keep only the pak
+//  The FNAF1 pak fits in memory and uses the eager Load(). The
+//  streaming path (unused on macOS) keeps only the pak
 //  header + tables + name pool resident (a few dozen KB) and read each
 //  asset's blob at its table offset on first use:
 //    * textures: staged read -> CreateTexture/LockRect upload (the same
@@ -551,11 +549,8 @@ bool PakLoader::Load(const char* pakPath, void* device)
 //      MINI-VOTE at load time reads the first 4 KB of a few mid-size
 //      16-bit sounds and runs the same SndPcmByteOrderVote;
 //    * PreloadAsync(): room/camera switches push a name list to a
-//      background worker (XDK) that runs the same ensure steps ahead of
+//      background worker  that runs the same ensure steps ahead of
 //      the render — HDD seeks happen while the current frame draws.
-//  Per the XDK docs: ReadFileScatter/XFileCache/physical sort keys are
-//  DVD-only (GDFX) and do NOT apply to HDD/STFS; a plain seek+read over
-//  an open file is the correct and sufficient primitive here.
 // =====================================================================
 
 bool PakLoader::ReadAt(u32 off, u32 size, u8* dst)
@@ -641,7 +636,7 @@ void PakLoader::EnsureTextureLoaded(int idx)
     if (!t.dataSize || t.dataSize > 64u * 1024u * 1024u) { t.gpuReady = true; return; }
     // v2.81: one blob at a time across BOTH threads — the render thread
     // (FindTexture) and the worker used to be able to load the SAME texture
-    // concurrently (double read + an unsynchronized D3D create). The winner
+    // concurrently (double read + an unsynchronized texture create). The winner
     // loads, the loser re-checks and returns on the retry.
     if (m_loadCs) EnterCriticalSection((CRITICAL_SECTION*)m_loadCs);
     if (t.gpuReady) { if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs); return; }
@@ -671,7 +666,7 @@ void PakLoader::EnsureTextureLoaded(int idx)
         }
     }
     UploadTexture(idx, staging);
-    delete[] staging;                         // UMA: it is inside the D3D texture now
+    delete[] staging;                         // UMA: it is inside the Metal texture now
     if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
 }
 
@@ -715,7 +710,7 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
     return false;
 }
 
-// XDK worker: waits on the wake event (or 50 ms), drains the texture ring
+// worker: waits on the wake event (or 50 ms), drains the texture ring
 // then the sound ring (v2.81) and runs the same ensure path the render
 // thread would (serialized by m_loadCs).
 unsigned long PakLoader::PreloadThreadStatic(void* param)

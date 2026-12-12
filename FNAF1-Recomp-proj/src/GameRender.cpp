@@ -58,7 +58,7 @@
  *                           real shader: RenderOffice/RenderCamera capture the
  *                           scene to a 1280x720 render target and
  *                           SpriteBatch::DrawPerspective warps it back through a
- *                           clean-room ps_3_0 parabola. Layers 2+ (static, REC,
+ *                           clean-room parabola. Layers 2+ (static, REC,
  *                           bezel, labels, map, HUD) draw flat AFTER it.
  *  6 AM        "next day" : digit images "5"=350 "6"=351 "AM"=352;
  *                           nights 5/6/7 show paycheck 210 / overtime 522 /
@@ -84,7 +84,7 @@
  */
 
 #include "GameRender.h"
-#include "PlatformCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
+#include "PlatformCompat.h"   // Snprintf
 #include "PakAssets.h"
 #include "SpriteBatch.h"
 #include "TextRenderer.h"

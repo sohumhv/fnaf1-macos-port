@@ -182,11 +182,8 @@ def png_pixels(path):
 # PakLoader.cpp on the console:
 #   pak block --ConvertDxt*Block--> GPU layout --un-swap 8-in-16--> PC block
 #   --standard (little-endian) DXT decode--> RGBA
-# The GPU layout contract comes from the XDK docs: "Big-Endian vs.
-# Little-Endian" (DXT = GPUENDIAN_8IN16, adjacent byte pair swap) and the
-# ATG white paper "Xbox 360 Texture and Render Target Layouts" (anchors
-# stored as a1 a0 in 360 memory). If the pak encoding or the console-side
-# converter is wrong, these images stop matching the source PNGs.
+# The pak stores DXT blocks with the adjacent byte pairs swapped (8-in-16).
+# If the pak encoding or the converter is wrong, these images stop matching the source PNGs.
 
 def pak_to_gpu(blk, fmt):
     b = bytearray(blk)
