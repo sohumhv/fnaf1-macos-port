@@ -652,6 +652,8 @@ void Game::DebugTriggerPowerOut() {
     if (m_callbacks.onPowerOut) m_callbacks.onPowerOut();
 }
 
+void Game::DebugSetFoxyStage(FoxyStage s) { m_ai.DebugSetFoxyStage(s); }
+
 void Game::DebugTriggerJumpscare(AnimatronicId anim) {
     m_cameras.SetMonitorUp(false);
     m_state = GAME_STATE_JUMPSCARE;

@@ -74,6 +74,7 @@ public:
 
     // v2.17 DEV: jump straight to the 6 AM completion (fires onNightComplete too)
     void DebugForceNightComplete();
+    void DebugSetFoxyStage(FoxyStage s);   // playtest aid
     // v2.17 DEV: god mode (power never drains, animatronics never attack)
     void SetDebugGodMode(bool on);
     // v2.17 DEV: force the power-out sequence / a specific jumpscare

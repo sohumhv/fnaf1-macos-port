@@ -84,6 +84,9 @@ public:
                AITickResult* results, i32 maxResults);
 
     // Player just switched the monitor to Pirate Cove (group 40):
+    // Playtest aid: put Foxy on a stage.
+    void DebugSetFoxyStage(FoxyStage s) { m_foxyStage = s; m_animatronics[ANIM_FOXY].foxyStage = s; }
+
     // if Foxy is lurking (stage 3) he instantly starts his run.
     void OnCoveLooked();
 
