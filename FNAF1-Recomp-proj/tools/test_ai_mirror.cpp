@@ -430,6 +430,42 @@ static void TestNights() {
     std::printf("nights ok\n");
 }
 
+// ------------------------------------------------------------ power-out
+static int g_buzz = 0, g_black = 0, g_box = 0;
+static void CbBuzz() { ++g_buzz; }
+static void CbBlack() { ++g_black; }
+static void CbBox() { ++g_box; }
+
+static void TestPowerOut() {
+    int killed = 0, phaseOrderBad = 0;
+    long sumTicks = 0;
+    for (int seed = 1; seed <= 60; ++seed) {
+        srand(seed);
+        Game g; g.Init(5);
+        GameCallbacks cb = GameCallbacks();
+        cb.onPowerOutSteps = CbBuzz; cb.onPowerOutBlack = CbBlack; cb.onMusicBoxStart = CbBox;
+        g.SetCallbacks(cb);
+        g_buzz = g_black = g_box = 0;
+        for (int i = 0; i < 400 && g.GetState() != GAME_STATE_PLAYING; ++i) g.Tick();
+        g.DebugTriggerPowerOut();
+        int lastPhase = 0, ticks = 0;
+        while (ticks < 60 * 200 && g.GetState() == GAME_STATE_POWER_OUT) {
+            g.Tick(); ++ticks;
+            int ph = g.GetPowerOutPhase();
+            if (ph < lastPhase || ph > lastPhase + 1) ++phaseOrderBad;
+            lastPhase = ph;
+        }
+        if (g.GetState() == GAME_STATE_JUMPSCARE) { ++killed; sumTicks += ticks; }
+        CHECK(g_box == 1 && g_buzz == 1 && g_black == 1, "seed %d callbacks %d %d %d", seed, g_box, g_buzz, g_black);
+        CHECK(lastPhase == 3, "seed %d ended in phase %d", seed, lastPhase);
+    }
+    CHECK(killed == 60, "only %d of 60 power-outs ended in the kill", killed);
+    CHECK(phaseOrderBad == 0, "phases skipped or went back %d times", phaseOrderBad);
+    // the whole sequence is bounded: 20 s + 20 s + 21 frames + 20 s grid waits <= ~80 s
+    CHECK(sumTicks / 60 / 60 <= 80, "mean power-out length %ld s", sumTicks / 60 / 60);
+    std::printf("power-out ok (mean %ld s)\n", killed ? sumTicks / killed / 60 : 0);
+}
+
 int main() {
     TestRng();
     TestOpportunityGrid();
@@ -438,6 +474,7 @@ int main() {
     TestFreddy();
     TestFoxy();
     TestNights();
+    TestPowerOut();
     if (g_fail) { std::printf("%d FAILURES\n", g_fail); return 1; }
     std::printf("ALL AI MIRROR CHECKS PASSED\n");
     return 0;

@@ -102,6 +102,7 @@ public:
     i32  GetPowerOutPhase() const;
     // Phase 1: is Freddy's lit face showing right now (25% re-roll / 0.5 s)
     bool IsFreddyFaceLit() const;
+    bool IsPowerOutBuzzOn() const;   // phase 2: office visible this frame
     // v2.22: "Active 2" face state 0..4 — the distinct power-out face sounds
     // (state 1 = computer-digital, 2/3/4 = garble1/2/3). Advances on each new
     // face flash during phase 1.
@@ -160,6 +161,8 @@ private:
     bool m_freddyFaceLit;       // Phase 1 flicker state
     f64  m_faceLitTimer;        // 0.5 s re-roll accumulator
     i32  m_facePhase;           // v2.22: "Active 2" face state 0..4 (sound index)
+    i32  m_powerOutP2Ticks;     // v2.191: frames spent in phase 2 (alterable[8])
+    bool m_powerOutBuzzOn;      // v2.191: phase 2 blink (alterable[7] == 1)
     bool m_musicBoxPlaying;     // callback bookkeeping
     bool m_debugGodMode;        // v2.17 DEV: no power drain, no attacks
     i32  m_feedStaticTicks;     // v2.46: monitor static-out window (300 ticks)

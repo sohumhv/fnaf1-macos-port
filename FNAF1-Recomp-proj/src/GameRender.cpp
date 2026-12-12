@@ -1516,15 +1516,18 @@ void GameRender::RenderPowerOut(const Game& game) {
 
     int flicker = POWEROUT_DARK;                 // anim 46 (dark office)
     if (poPhase == 1) {
-        // face flicker: Game re-rolls 25% lit every 0.5 s (group 289)
+        // face flicker: Game re-rolls 25% lit every 50 ms (group 289)
         flicker = game.IsFreddyFaceLit() ? POWEROUT_LIT : POWEROUT_DARK;
     }
-    // v2.48: no buzz / pitch-black extra phases — the dark Freddy kill fires
-    // the moment the jingle stage ends, so phases >1 never render here.
+    // v2.191: phase 2 blinks the dark office on/off every frame (groups
+    // 295/296) and phase 3 is total black (group 300).
+    const bool blank = (poPhase == 3) || (poPhase == 2 && !game.IsPowerOutBuzzOn());
 
     m_batch->BeginSceneCapture(0xFF000000u);
-    DrawInstance(POWEROUT_OFFICE, 0.0f, 0.0f, 0xFFFFFFFF, true);
-    DrawInstance(flicker, 0.0f, 0.0f, 0xFFFFFFFF, true);
+    if (!blank) {
+        DrawInstance(POWEROUT_OFFICE, 0.0f, 0.0f, 0xFFFFFFFF, true);
+        DrawInstance(flicker, 0.0f, 0.0f, 0xFFFFFFFF, true);
+    }
     m_batch->EndSceneCapture();
     m_batch->SetPerspectiveGeometry(kOfficePersp);   // v2.72: F1's own geometry
     m_batch->DrawPerspective(g_perspZoom, g_perspCenterY, g_perspCurve);

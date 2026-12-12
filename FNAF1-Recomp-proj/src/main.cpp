@@ -1106,12 +1106,13 @@ void OnMusicBoxStop(){
     printf("(Music box stops...)\n");
     g_audio.Stop(Snd::MUSIC_BOX);
 }
-// v2.49 (wiki detail, user-picked): Freddy's footsteps approach in the dark
-// between the jingle and the kill — the "prepare the player" cue.
+// v2.191 (group 294): phase 2 of the power-out starts the buzz loop
+// (channel 2, volume 50) after silencing everything else.
 void OnPowerOutSteps(){
-    printf("(Freddy's steps...)\n");
-    g_audio.Play(&g_pak, Snd::DEEP_STEPS, false, 0.9f);
+    printf("(Buzz...)\n");
+    g_audio.Play(&g_pak, Snd::BUZZ_FAN, true, 0.5f);
 }
+void OnPowerOutBlack(){ g_audio.Stop(Snd::BUZZ_FAN); }
 void OnNightComplete(i32 night){
     printf("\n6 AM -- Night %d Complete!\n",night);
     // v2.97: survived — hand the Ring of Light back to the dash default
@@ -1628,7 +1629,7 @@ int main(int argc, char* argv[]){
     g_gameRef = &game;
     GameCallbacks cb; cb.onTimeUpdate=OnTimeUpdate; cb.onPowerUpdate=OnPowerUpdate;
     cb.onJumpscare=OnJumpscare; cb.onPowerOut=OnPowerOut; cb.onMusicBoxStart=OnMusicBoxStart;
-    cb.onMusicBoxStop=OnMusicBoxStop; cb.onPowerOutSteps=OnPowerOutSteps; cb.onNightComplete=OnNightComplete;
+    cb.onMusicBoxStop=OnMusicBoxStop; cb.onPowerOutSteps=OnPowerOutSteps; cb.onPowerOutBlack=OnPowerOutBlack; cb.onNightComplete=OnNightComplete;
     cb.onGameOver=OnGameOver; cb.onCameraChange=OnCameraChange; cb.onDoorChange=OnDoorChange;
     cb.onLightChange=OnLightChange; cb.onAnimatronicMove=OnAnimatronicMove;
     cb.onFoxyStageChange=OnFoxyStageChange; cb.onFoxyDoorBang=OnFoxyDoorBang;
