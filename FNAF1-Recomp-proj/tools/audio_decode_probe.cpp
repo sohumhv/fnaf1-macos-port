@@ -1,4 +1,4 @@
-// Host-side probe for the exact decoder adapter compiled into the XDK game.
+// Host-side probe for the exact decoder adapter compiled into the game.
 // Usage: audio_decode_probe <input> <decoded-s16-output>
 #include "AudioDecoders.h"
 

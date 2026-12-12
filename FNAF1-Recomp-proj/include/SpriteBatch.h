@@ -1,13 +1,9 @@
 /**
  * Five Nights at Freddy's 1 — Recompilation
- * SpriteBatch.h: 2D sprite batch for Xbox 360 D3D9 and macOS Metal
+ * SpriteBatch.h: 2D sprite batch for macOS Metal
  *
- * Xenos has NO fixed-function pipeline: every draw needs a real
- * vertex+pixel shader. Shaders are compiled at RUNTIME from an embedded
- * HLSL string via D3DXCompileShader (verified present in the XDK
- * d3dx9shader.h, profiles promoted to vs_3_0/ps_3_0). No offline .vsh/.psh
- * files are needed anymore -- this removes the manual fxc build step that
- * caused a black screen when the external shader files were missing.
+ * Shaders are compiled at runtime from embedded source (Metal Shading
+ * Language), so no external shader files are needed.
  */
 
 #ifndef FNAF_SPRITE_BATCH_H
@@ -15,15 +11,6 @@
 
 #include "Types.h"
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-#include <xtl.h>
-#include <d3d9.h>
-#include <d3dx9.h>
-typedef D3DDevice D3DDeviceX;
-typedef D3DTexture D3DTextureX;
-#elif !defined(FNAF_MACOS)
-#error "Define FNAF_MACOS for the native Metal backend"
-#endif
 
 namespace fnaf {
 
@@ -50,8 +37,7 @@ public:
     bool IsReady() const { return m_ready; }
 
     void Begin();
-    // Metal-only clear-color overload; the Xbox frame wrapper clears D3D
-    // before calling Begin().
+    // Metal-only clear-color overload; clears the drawable to the given color.
     void Begin(u32 clearColor);
     void Draw(void* tex, float x, float y, float w, float h,
               float u0, float v0, float u1, float v1,
@@ -90,7 +76,7 @@ public:
     // layer 0 off the screen and re-projects it through a ps_2_0 parabola
     // pixel shader. We mirror that with a 1280x720 render-target capture:
     //   BeginSceneCapture -> (draw layer 0) -> EndSceneCapture (resolves the
-    //   EDRAM capture into a sampleable texture) -> DrawPerspective (full-
+    //   off-screen capture into a sampleable texture) -> DrawPerspective (full-
     //   screen parabola pass). Layers 2/3 are drawn flat afterwards.
     bool PerspectiveReady() const { return m_panReady; }
     // v2.66: the perspective geometry is PER GAME (the FNAF1 office object
@@ -110,9 +96,15 @@ public:
     // it through the Deuteranomaly matrix. 0 bypasses the pass; 100 is full.
     void ApplyDeuteranomaly(int percent);
 
+    // Render resolution (the scene is letterboxed onto the window), sample
+    // count (1 = off, 4 = MSAA) and v-sync. Call between frames.
+    bool ApplyGraphics(int width, int height, int samples, bool vsync);
+    int  RenderWidth() const;
+    int  RenderSamples() const;
+
     void End();
     // macOS ends the frame after optional post-processing and presents the
-    // SDL-owned Metal drawable here. The Xbox implementation is a no-op.
+    // SDL-owned Metal drawable here.
     void Present();
 
 private:
@@ -123,15 +115,15 @@ private:
     void* m_vertices;                 // SpriteVertex[MAX_SPRITES_PER_BATCH*4]
     int   m_vertexCount;
     void* m_currentTexture;
-    void* m_vertexShader;             // IDirect3DVertexShader9*
-    void* m_pixelShader;              // IDirect3DPixelShader9*
-    void* m_vertexDecl;               // IDirect3DVertexDeclaration9*
-    void* m_panRT;                    // D3DSurface*     (1280x720 EDRAM capture RT)
-    void* m_panTex;                   // D3DTexture*     (resolve destination, sampleable)
-    void* m_panPS;                    // D3DPixelShader* (parabola panorama)
-    void* m_deuteranomalyPS;           // D3DPixelShader* (Scott Vision)
-    void* m_backRT;                   // D3DSurface*     (saved back-buffer RT0)
-    void* m_whiteTex;                 // D3DTexture*     (1x1 opaque white, v2.76)
+    void* m_vertexShader;
+    void* m_pixelShader;
+    void* m_vertexDecl;
+    void* m_panRT;
+    void* m_panTex;
+    void* m_panPS;
+    void* m_deuteranomalyPS;
+    void* m_backRT;
+    void* m_whiteTex;
     bool  m_panReady;
     PerspGeom m_perspGeom;   // v2.66: per-game perspective geometry
     bool  m_ready;

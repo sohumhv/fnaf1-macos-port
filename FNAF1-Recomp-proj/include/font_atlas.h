@@ -7,7 +7,7 @@
  *
  *   - the per-face, per-glyph advance is in g_fontAdvances[][]
  *   - the face names are in g_fontFaceNames[]
- *   - decoded at runtime by the Xbox D3DX or macOS ImageIO backend
+ *   - decoded at runtime by the macOS ImageIO backend
  */
 #pragma once
 

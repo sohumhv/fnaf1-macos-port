@@ -58,7 +58,7 @@
  *                           real shader: RenderOffice/RenderCamera capture the
  *                           scene to a 1280x720 render target and
  *                           SpriteBatch::DrawPerspective warps it back through a
- *                           clean-room ps_3_0 parabola. Layers 2+ (static, REC,
+ *                           clean-room parabola. Layers 2+ (static, REC,
  *                           bezel, labels, map, HUD) draw flat AFTER it.
  *  6 AM        "next day" : digit images "5"=350 "6"=351 "AM"=352;
  *                           nights 5/6/7 show paycheck 210 / overtime 522 /
@@ -84,7 +84,8 @@
  */
 
 #include "GameRender.h"
-#include "XdkCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
+#include "PlatformCompat.h"
+// Snprintf
 #include "PakAssets.h"
 #include "SpriteBatch.h"
 #include "TextRenderer.h"
@@ -97,13 +98,6 @@
 #include <math.h>       // cosf — camera feed drift
 #include <cstdlib>
 
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-#include <xtl.h>
-#include <d3d9.h>
-typedef D3DDevice D3DDeviceX;
-#else
-struct IDirect3DDevice9; typedef IDirect3DDevice9 D3DDeviceX;
-#endif
 
 namespace fnaf {
 
@@ -681,15 +675,14 @@ void GameRender::DrawFade(float alpha) {
 
 // ------------------------------------------------------------
 //  v2.14 achievements screen + toast. Text-only for now: the achievement
-//  icons are PNGs on disk and the system "Achievement Unlocked — 10G" toast
-//  needs a SPA game-config we cannot ship on an unsigned recomp, so the list
-//  and the toast are drawn locally with the font.
+//  icons are PNGs on disk, so the list and the toast are drawn locally with
+//  the font.
 // ------------------------------------------------------------
 void GameRender::RenderAchievements(const Achievements& a) {
     if (!m_text) return;
     char line[160];
-    Snprintf(line, sizeof(line), "ACHIEVEMENTS  %d/%d unlocked  (%d G)",
-             a.UnlockedCount(), (int)Achievements::COUNT, a.TotalGamerscore());
+    Snprintf(line, sizeof(line), "ACHIEVEMENTS  %d/%d unlocked",
+             a.UnlockedCount(), (int)Achievements::COUNT);
     m_text->DrawText(16, 20, line, 0xFFFFFFFF);
 
     int y = 58;
@@ -700,8 +693,7 @@ void GameRender::RenderAchievements(const Achievements& a) {
             m_text->DrawText(16, y, "???", 0xFF9A9A9A);
             m_text->DrawText(40, y + 22, "Hidden achievement", 0xFF6A6A6A);
         } else {
-            Snprintf(line, sizeof(line), "%s  (%dG)", d.name, d.gamerscore);
-            m_text->DrawText(16, y, line, unlocked ? 0xFFFFFFFF : 0xFF9A9A9A);
+            m_text->DrawText(16, y, d.name, unlocked ? 0xFFFFFFFF : 0xFF9A9A9A);
             m_text->DrawText(40, y + 22, d.description, unlocked ? 0xFFB0B0B0 : 0xFF6A6A6A);
         }
         y += 56;
@@ -709,12 +701,10 @@ void GameRender::RenderAchievements(const Achievements& a) {
     m_text->DrawText(16, 692, "Y/B = back", 0xFF808080);
 }
 
-void GameRender::DrawAchievementToast(const char* name, int gamerscore) {
+void GameRender::DrawAchievementToast(const char* name) {
     if (!m_text) return;
-    char line[160];
     m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 48, "Achievement Unlocked!", 0xFFFFFF00);
-    Snprintf(line, sizeof(line), "%s  (%dG)", name, gamerscore);
-    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 76, line, 0xFFFFFFFF);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 76, name, 0xFFFFFFFF);
 }
 
 // v2.17 DEBUG/DEV menu — text-only debug screen (font atlas).
@@ -1516,15 +1506,18 @@ void GameRender::RenderPowerOut(const Game& game) {
 
     int flicker = POWEROUT_DARK;                 // anim 46 (dark office)
     if (poPhase == 1) {
-        // face flicker: Game re-rolls 25% lit every 0.5 s (group 289)
+        // face flicker: Game re-rolls 25% lit every 50 ms (group 289)
         flicker = game.IsFreddyFaceLit() ? POWEROUT_LIT : POWEROUT_DARK;
     }
-    // v2.48: no buzz / pitch-black extra phases — the dark Freddy kill fires
-    // the moment the jingle stage ends, so phases >1 never render here.
+    // v2.191: phase 2 blinks the dark office on/off every frame (groups
+    // 295/296) and phase 3 is total black (group 300).
+    const bool blank = (poPhase == 3) || (poPhase == 2 && !game.IsPowerOutBuzzOn());
 
     m_batch->BeginSceneCapture(0xFF000000u);
-    DrawInstance(POWEROUT_OFFICE, 0.0f, 0.0f, 0xFFFFFFFF, true);
-    DrawInstance(flicker, 0.0f, 0.0f, 0xFFFFFFFF, true);
+    if (!blank) {
+        DrawInstance(POWEROUT_OFFICE, 0.0f, 0.0f, 0xFFFFFFFF, true);
+        DrawInstance(flicker, 0.0f, 0.0f, 0xFFFFFFFF, true);
+    }
     m_batch->EndSceneCapture();
     m_batch->SetPerspectiveGeometry(kOfficePersp);   // v2.72: F1's own geometry
     m_batch->DrawPerspective(g_perspZoom, g_perspCenterY, g_perspCurve);
@@ -1691,7 +1684,46 @@ void GameRender::RenderPauseOverlay() {
     if (!m_batch || !m_text) return;
     DrawSolidRect(0.0f, 0.0f, SCREEN_W, SCREEN_H, 0xA0000000u);
     m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 330, "PAUSED", 0xFFFFFFFF);
-    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 372, "P or Return: resume    Backspace: quit to title", 0xFFC8C8C8);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 372, "Esc, P or Return: resume    Backspace: quit to title", 0xFFC8C8C8);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 414, "G: graphics settings", 0xFFC8C8C8);
+}
+
+// Graphics panel rows: 0 v-sync, 1 resolution, 2 anti-aliasing, 3 fullscreen.
+static const float GFX_ROW_Y = 250.0f;
+static const float GFX_ROW_H = 56.0f;
+
+int GameRender::GraphicsRowAt(float x, float y) {
+    if (x < 300.0f || x > 980.0f) return -1;
+    const int row = (int)((y - GFX_ROW_Y) / GFX_ROW_H);
+    if (y < GFX_ROW_Y || row < 0 || row > 3) return -1;
+    return row;
+}
+
+void GameRender::RenderGraphicsPanel(const GraphicsSettings& gfx, int selected) {
+    if (!m_batch || !m_text) return;
+    DrawSolidRect(0.0f, 0.0f, SCREEN_W, SCREEN_H, 0xF0000000u);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 170, "GRAPHICS", 0xFFFFFFFF);
+    const char* labels[4] = { "V-Sync", "Render resolution", "Anti-aliasing", "Fullscreen" };
+    const char* values[4];
+    values[0] = gfx.vsync ? "On" : "Off";
+    values[1] = GraphicsSettings::ResolutionName(gfx.resolution);
+    values[2] = GraphicsSettings::AaName(gfx.aa);
+    values[3] = gfx.fullscreen ? "On" : "Off";
+    for (int i = 0; i < 4; ++i) {
+        const u32 color = (i == selected) ? 0xFFFFFF40u : 0xFFC8C8C8u;
+        const i32 y = (i32)(GFX_ROW_Y + GFX_ROW_H * i + 20.0f);
+        m_text->DrawText(330, y, labels[i], color);
+        m_text->DrawText(700, y, values[i], color);
+    }
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 540,
+        "Up/Down: choose    Left/Right or Return: change    G or Esc: close", 0xFF909090);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 574,
+        "F11: fullscreen anywhere", 0xFF909090);
+}
+
+void GameRender::RenderGraphicsHint() {
+    if (!m_text) return;
+    m_text->DrawText(1040, 20, "G: graphics", 0xFF808080);
 }
 
 void GameRender::RenderGameOver() {

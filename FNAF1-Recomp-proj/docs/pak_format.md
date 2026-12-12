@@ -53,13 +53,13 @@ old artifacts; `verify_pak.py` selects the entry layout from the version.
 
 | value | meaning | playback |
 |-------|---------|----------|
-| 0 | complete RIFF/WAVE PCM, or a legacy headerless PCM blob | existing loader normalization, then XAudio2 |
+| 0 | complete RIFF/WAVE PCM, or a legacy headerless PCM blob | existing loader normalization, then the mixer |
 | 1 | runtime-only flag: input needs decoding / is unsupported | not serialized in current paks |
 | 2 | original compressed bytes; currently intentional MP3 | decoded by dr_mp3 in `AudioSystem` |
 
 A fmt=2 RIFF container is offered to dr_wav instead. Ogg is not accepted
 by the runtime decoder and therefore remains a pack-time conversion.
-Compressed blobs are never submitted to XAudio2 directly: the decoder
+Compressed blobs are never submitted to the mixer directly: the decoder
 produces native-endian PCM16, which the voice slot owns until the voice is
 destroyed. `tools/verify_pak.py` validates both WAV chunks and retained
 MP3 bytes.
@@ -75,14 +75,9 @@ MP3 bytes.
   so the console loader's `memcpy` into the locked rect is always safe.
 * All multi-byte words inside DXT blocks are stored **big-endian**
   (16-bit color endpoints byte-swapped, index payloads byte-reversed).
-  NOTE (v2.3): that is NOT the byte order the Xenos texture unit expects.
-  Per the XDK docs ("Big-Endian vs. Little-Endian": DXT =
-  GPUENDIAN_8IN16 = adjacent byte-pair swap; ATG white paper "Xbox 360
-  Texture and Render Target Layouts": anchors appear as `a1 a0` in 360
-  memory), the GPU layout is the PC block with an 8-in-16 swap applied.
-  `PakLoader.cpp` therefore converts every DXT block from the pak's
-  big-endian-word encoding into the GPU's 8-in-16 layout before
-  `XGTileTextureLevel` (see `ConvertDxt1Block` / `ConvertDxt5Block`).
+  `PakLoader.cpp` converts every DXT block from the pak's big-endian-word
+  encoding into the little-endian block layout Metal expects (see
+  `ConvertDxt1Block` / `ConvertDxt5Block`).
   `tools/verify_pak.py` validates the same end-to-end chain against the
   source PNGs. Padding regions replicate the edge pixels, so linear
   filtering never bleeds in black.

@@ -40,7 +40,7 @@ public:
     // counters on night 7). Call after Init(7)-equivalent setup.
     void InitCustomNight(const i32 levels[4]);
 
-    // v2.74: the dashboard's date — the dump's frame 3 groups 431-433
+    // v2.74: the system date — the dump's frame 3 groups 431-433
     // dress the office for Halloween (month 10, day 31): the "lights"
     // (img 608) and the desk pumpkin (obj 148, anim 628-635) show while
     // the camera is down; any other date hides them.
@@ -74,6 +74,7 @@ public:
 
     // v2.17 DEV: jump straight to the 6 AM completion (fires onNightComplete too)
     void DebugForceNightComplete();
+    void DebugSetFoxyStage(FoxyStage s);   // playtest aid
     // v2.17 DEV: god mode (power never drains, animatronics never attack)
     void SetDebugGodMode(bool on);
     // v2.17 DEV: force the power-out sequence / a specific jumpscare
@@ -102,6 +103,7 @@ public:
     i32  GetPowerOutPhase() const;
     // Phase 1: is Freddy's lit face showing right now (25% re-roll / 0.5 s)
     bool IsFreddyFaceLit() const;
+    bool IsPowerOutBuzzOn() const;   // phase 2: office visible this frame
     // v2.22: "Active 2" face state 0..4 — the distinct power-out face sounds
     // (state 1 = computer-digital, 2/3/4 = garble1/2/3). Advances on each new
     // face flash during phase 1.
@@ -135,7 +137,7 @@ private:
     PowerSystem   m_power;
     DoorSystem    m_doors;
     CameraSystem  m_cameras;
-    bool m_halloween;        // v2.74: the dashboard is on Oct 31 (the dump's
+    bool m_halloween;        // v2.74: the system date is Oct 31 (the dump's
                               // date events: the office gets its Halloween
                               // dressing — the lights + the desk pumpkin)
     AnimatronicAI  m_ai;
@@ -160,6 +162,8 @@ private:
     bool m_freddyFaceLit;       // Phase 1 flicker state
     f64  m_faceLitTimer;        // 0.5 s re-roll accumulator
     i32  m_facePhase;           // v2.22: "Active 2" face state 0..4 (sound index)
+    i32  m_powerOutP2Ticks;     // v2.191: frames spent in phase 2 (alterable[8])
+    bool m_powerOutBuzzOn;      // v2.191: phase 2 blink (alterable[7] == 1)
     bool m_musicBoxPlaying;     // callback bookkeeping
     bool m_debugGodMode;        // v2.17 DEV: no power drain, no attacks
     i32  m_feedStaticTicks;     // v2.46: monitor static-out window (300 ticks)

@@ -159,8 +159,7 @@ Two faces the games ask for are **not** in the atlas, with a substitute:
 
 ### The atlas coverage check (v2.159)
 
-There is **no system font on the Xbox 360 XDK** (no GDI, no `ID3DXFont`),
-so every piece of live text in the port is drawn from the baked atlas
+Every piece of live text in the port is drawn from the baked atlas
 (`include/font_atlas.h` → `TextRenderer` → glyph quads). Checked game by
 game:
 

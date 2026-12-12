@@ -35,9 +35,15 @@ void HandleEvent(const SDL_Event& event, int windowW, int windowH)
         return;
     }
     if (windowW <= 0 || windowH <= 0) return;
-    g_now.x = x * 1280.0f / (float)windowW;
-    g_now.y = y * 720.0f / (float)windowH;
-    g_now.inside = true;
+    // The 16:9 picture is letterboxed inside any window shape.
+    float scale = (float)windowW / 1280.0f;
+    if ((float)windowH / 720.0f < scale) scale = (float)windowH / 720.0f;
+    const float offX = ((float)windowW - 1280.0f * scale) * 0.5f;
+    const float offY = ((float)windowH - 720.0f * scale) * 0.5f;
+    g_now.x = (x - offX) / scale;
+    g_now.y = (y - offY) / scale;
+    g_now.inside = g_now.x >= 0.0f && g_now.x <= 1280.0f &&
+                   g_now.y >= 0.0f && g_now.y <= 720.0f;
 }
 
 Snapshot Take()

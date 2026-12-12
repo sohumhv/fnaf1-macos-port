@@ -17,7 +17,18 @@ struct MacMetalContext {
     __strong id<CAMetalDrawable> drawable;
     __strong id<MTLCommandBuffer> commandBuffer;
     __strong id<MTLRenderCommandEncoder> encoder;
-    __strong id<MTLTexture> captureTexture;
+    __strong id<MTLLibrary> library;
+    // The frame is drawn into sceneTexture (render resolution, optionally
+    // multisampled through sceneMSAA), then letterboxed onto the drawable.
+    __strong id<MTLTexture> sceneTexture;
+    __strong id<MTLTexture> sceneMSAA;
+    __strong id<MTLTexture> captureTexture;   // panorama capture, scene size
+    int sceneWidth, sceneHeight, sceneSamples;
+    // Per-frame vertex arena (3 frames in flight) with a completion fence.
+    __strong id<MTLBuffer> arena[3];
+    int arenaIndex;
+    unsigned int arenaOffset;
+    dispatch_semaphore_t inFlight;
     __strong id<MTLTexture> whiteTexture;
     __strong id<MTLBuffer> quadIndices;
     __strong id<MTLSamplerState> linearSampler;
@@ -26,6 +37,9 @@ struct MacMetalContext {
     __strong id<MTLRenderPipelineState> additivePipeline;
     __strong id<MTLRenderPipelineState> perspectivePipeline;
     __strong id<MTLRenderPipelineState> deuteranomalyPipeline;
+    __strong id<MTLRenderPipelineState> captureSpritePipeline;     // 1 sample
+    __strong id<MTLRenderPipelineState> captureAdditivePipeline;
+    __strong id<MTLRenderPipelineState> compositePipeline;         // to drawable
 };
 #else
 struct MacMetalContext;

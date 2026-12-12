@@ -23,6 +23,8 @@ Game::Game()
     , m_freddyFaceLit(false)
     , m_faceLitTimer(0.0)
     , m_facePhase(0)
+    , m_powerOutP2Ticks(0)
+    , m_powerOutBuzzOn(false)
     , m_musicBoxPlaying(false)
     , m_debugGodMode(false)
     , m_feedStaticTicks(0)
@@ -281,6 +283,7 @@ bool Game::IsPowerOut() const { return m_state == GAME_STATE_POWER_OUT; }
 f32  Game::GetPowerOutTimer() const { return m_powerOutTimer; }
 i32  Game::GetPowerOutPhase() const { return m_powerOutPhase; }
 bool Game::IsFreddyFaceLit() const { return m_freddyFaceLit; }
+bool Game::IsPowerOutBuzzOn() const { return m_powerOutBuzzOn; }
 i32  Game::GetPowerOutFaceState() const { return m_facePhase; }
 // v2.53 (dump g212/213): true when the monitor is up and its feed points at
 // this room
@@ -379,6 +382,8 @@ void Game::ProcessPlaying() {
         m_powerOutRollTimer = 0.0;
         m_freddyFaceLit = false;
         m_faceLitTimer = 0.0;
+        m_powerOutP2Ticks = 0;
+        m_powerOutBuzzOn = false;
         m_musicBoxPlaying = false;
 
         // Force all systems off
@@ -501,12 +506,10 @@ void Game::ProcessPlaying() {
 //  Process: Power Out — the 4-phase dark office sequence
 //  (docs/AI_MECHANICS.md §8; groups 272-302)
 //
-//   phase 0: dark office; 20%/5s (forced 20 s) -> phase 1
-//   phase 1: music box; face flicker 25%/0.5s; 20%/5s (forced 20 s) -> phase 2
-//   phase 2: dark office, Freddy's steps approach; 1.5 s -> dark kill
-//   v2.48: no buzz / pitch-black wait (user) — the kill fires right after
-//   v2.49: the jingle, with a short footsteps warning between (wiki detail,
-//   user-approved).
+//   phase 0: dark office; 20%/5s (forced on the 20 s grid) -> phase 1
+//   phase 1: music box; face flicker 25% every 50 ms; same rolls -> phase 2
+//   phase 2: buzz, the dark office blinks per frame for 21 frames -> phase 3
+//   phase 3: black; 20%/2 s (forced on the 20 s grid) -> the kill
 //   6 AM saves at any point (the clock keeps running).
 // ============================================================
 
@@ -533,73 +536,55 @@ void Game::ProcessPowerOut() {
         return;
     }
 
-    const f64 dt = TimeConstants::TICK_INTERVAL_SEC;
-    m_powerOutPhaseTimer += dt;
-
-    // Only two phases: dark office (0), jingle + lit-face flicker (1).
+    // v2.191: the dump's four phases, 1:1 (groups 272-302). Every "Every N ms"
+    // Timer is a grid on the frame's own clock (ms * 60 / 1000 ticks), checked
+    // against the phase at that instant; nothing is measured from the phase
+    // start. Phase 0 dark, 1 music box + face flicker, 2 buzz blink (21
+    // frames), 3 black; the kill is the "freddy" frame jump.
+    const i64 T = m_timer.GetTickCounter();
+    const bool roll5 = (T % 300 == 0) && SimpleRandom(1, 5) == 1;   // 5 s, Random(5)+1 == 1
+    const bool force20 = (T % 1200 == 0);                            // 20 s
     switch (m_powerOutPhase) {
         case 0:
-        case 1: {
-            // Phase 1: Freddy face flicker — re-roll every 0.5 s, 25 % lit
-            if (m_powerOutPhase == 1) {
-                m_faceLitTimer += dt;
-                if (m_faceLitTimer >= 0.5) {
-                    m_faceLitTimer -= 0.5;
-                    bool lit = (SimpleRandom(1, 4) == 1);
-                    // v2.22: advance the "Active 2" face state on each NEW flash
-                    // so the four garble/digital sounds cycle one-per-flash
-                    // (groups 219-222).
-                    if (lit && !m_freddyFaceLit) m_facePhase = (m_facePhase % 4) + 1;
-                    m_freddyFaceLit = lit;
-                }
-            }
-
-            // 20 % per 5 s (Random(5)+1 == 1, groups 272/291)
-            m_powerOutRollTimer += dt;
-            bool advance = false;
-            if (m_powerOutRollTimer >= TimeConstants::POWER_OUT_PHASE_ROLL_SEC) {
-                m_powerOutRollTimer -= TimeConstants::POWER_OUT_PHASE_ROLL_SEC;
-                if (SimpleRandom(1, TimeConstants::POWER_OUT_ROLL_DENOM) == 1) advance = true;
-            }
-            if (m_powerOutPhaseTimer >= TimeConstants::POWER_OUT_PHASE_MAX_SEC) advance = true;
-
-            if (advance) {
-                m_powerOutPhase++;
-                m_powerOutPhaseTimer = 0.0;
-                m_powerOutRollTimer = 0.0;
+            if (roll5 || force20) {                                   // groups 272/273
+                m_powerOutPhase = 1;
                 m_freddyFaceLit = false;
-                m_faceLitTimer = 0.0;
-
-                if (m_powerOutPhase == 1 && !m_musicBoxPlaying) {
-                    // Group 272: the music box starts with phase 1
-                    m_musicBoxPlaying = true;
-                    if (m_callbacks.onMusicBoxStart) m_callbacks.onMusicBoxStart();
-                }
-                if (m_powerOutPhase == 2) {
-                    // v2.49: jingle cuts off, then Freddy's footsteps approach
-                    // during a short dark window before the kill (the "prepare
-                    // the player" cue).
-                    if (m_musicBoxPlaying && m_callbacks.onMusicBoxStop) {
-                        m_callbacks.onMusicBoxStop();
-                    }
-                    m_musicBoxPlaying = false;
-                    if (m_callbacks.onPowerOutSteps) m_callbacks.onPowerOutSteps();
-                }
+                m_musicBoxPlaying = true;
+                if (m_callbacks.onMusicBoxStart) m_callbacks.onMusicBoxStart();
             }
             break;
-        }
-        case 2: {
-            // The footsteps window ends -> the dark Freddy kill (face + XSCREAM)
-            if (m_powerOutPhaseTimer >= TimeConstants::POWER_OUT_STEPS_SEC) {
+        case 1:
+            if (T % 3 == 0) {                                         // group 289: every 50 ms
+                const bool lit = (SimpleRandom(1, 4) == 1);           // alterable[5] == 1 -> lit
+                if (lit && !m_freddyFaceLit) m_facePhase = (m_facePhase % 4) + 1;
+                m_freddyFaceLit = lit;
+            }
+            if (roll5 || force20) {                                   // groups 291/292
+                m_powerOutPhase = 2;
+                m_powerOutP2Ticks = 0;
+                m_freddyFaceLit = false;
+                if (m_musicBoxPlaying && m_callbacks.onMusicBoxStop) m_callbacks.onMusicBoxStop();
+                m_musicBoxPlaying = false;
+                if (m_callbacks.onPowerOutSteps) m_callbacks.onPowerOutSteps();   // buzz starts (g294)
+            }
+            break;
+        case 2:
+            m_powerOutBuzzOn = (SimpleRandom(1, 2) == 1);             // groups 293/295/296, every frame
+            if (++m_powerOutP2Ticks > 20) {                           // group 298: alterable[8] < -20
+                m_powerOutPhase = 3;
+                m_powerOutBuzzOn = false;
+                if (m_callbacks.onPowerOutBlack) m_callbacks.onPowerOutBlack();
+            }
+            break;
+        case 3: {
+            const bool kill = ((T % 120 == 0) && SimpleRandom(1, 5) == 1)   // group 301
+                           || force20;                                       // group 302
+            if (kill) {
                 m_state = GAME_STATE_JUMPSCARE;
                 m_jumpscareTimer = 0.0f;
                 m_jumpscareTriggered = true;
-                // v2.48: the power-out kill is the dark Freddy face flicker
-                // (the "freddy" kill frame, obj 152), NOT the in-office lunge
                 m_jumpscareAnimatronic = ANIM_FREDDY_DARK;
-                if (m_callbacks.onJumpscare) {
-                    m_callbacks.onJumpscare(ANIM_FREDDY_DARK);
-                }
+                if (m_callbacks.onJumpscare) m_callbacks.onJumpscare(ANIM_FREDDY_DARK);
             }
             break;
         }
@@ -666,6 +651,8 @@ void Game::DebugTriggerPowerOut() {
     m_cameras.SetMonitorUp(false);
     if (m_callbacks.onPowerOut) m_callbacks.onPowerOut();
 }
+
+void Game::DebugSetFoxyStage(FoxyStage s) { m_ai.DebugSetFoxyStage(s); }
 
 void Game::DebugTriggerJumpscare(AnimatronicId anim) {
     m_cameras.SetMonitorUp(false);

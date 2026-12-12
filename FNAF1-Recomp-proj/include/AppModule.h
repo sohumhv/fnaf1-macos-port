@@ -2,12 +2,12 @@
  * AppModule.h: v2.28 — the game-module contract.
  *
  * The app is split into two layers so FNAF 2 / FNAF 3 can reuse the same
- * Xbox 360 shell (see docs/ARCHITECTURE.md):
+ * shell:
  *
- *   CORE ("app shell", main.cpp + the *System/*.Batch sources):
- *     D3D9 device + frame loop, SpriteBatch/render targets, TextRenderer,
- *     PakLoader, XAudio2 dB mixer, XInput polling, fades, Xbox message
- *     boxes, XContent save wrappers, achievements plumbing. Owns the
+ *   CORE ("app shell", main.cpp + the System and Batch sources):
+ *     Metal device + frame loop, SpriteBatch, TextRenderer, PakLoader,
+ *     SDL3 audio mixer, input polling, fades, message boxes, save
+ *     wrappers, achievements plumbing. Owns the
  *     single 60 Hz loop and the frame Begin/End.
  *
  *   MODULE (one per game — FNaF1Module, FNaF2Module, FNaF3Module):
@@ -40,7 +40,7 @@ struct GameInput;
 // core — a module must not free or re-create them. `input` points at the
 // per-frame snapshot the core refreshes before each Tick.
 struct AppServices {
-    AudioSystem*  audio;   // XAudio2 dB mixer (channels, Play/PlayOnChannel)
+    AudioSystem*  audio;   // dB mixer (channels, Play/PlayOnChannel)
     PakLoader*    pak;     // shared Clickteam-pak loader (game:\ reads)
     SpriteBatch*  batch;   // quad queue; core calls Begin() before module Render()
     TextRenderer* text;    // bitmap text (debug/HUD strings)
@@ -63,7 +63,7 @@ public:
 
     // Load assets + per-game init. false = fatal (core shows the error UI).
     // Stage 1 note: FNAF1 still loads its pak from main.cpp directly, so
-    // FNaF1Module::Load is a record-keeping no-op (see ARCHITECTURE.md).
+    // FNaF1Module::Load is a record-keeping no-op.
     virtual bool Load(AppServices& services) = 0;
 
     // Release everything Load() acquired. Called before the core exits.

@@ -85,27 +85,25 @@ v2.8 drops it entirely for the shader.
 
 v2.8 CLEAN-ROOM SHADER PORT (current)
 -------------------------------------
-The scene is captured off-screen and re-projected by a clean-room ps_3_0
+The scene is captured off-screen and re-projected by a clean-room
 pixel shader, mirroring the original HWA flow:
 
   1. `SpriteBatch::BeginSceneCapture` switches the render target to a
-     1280x720 EDRAM surface and clears it;
+     1280x720 off-screen texture and clears it;
   2. the flat layer-0 scene (office bg / fan / doors / panels, or the
      camera feed) draws into that target;
-  3. `EndSceneCapture` resolves the EDRAM capture into a sampleable texture
-     and restores the back buffer;
+  3. `EndSceneCapture` finishes the capture into a sampleable texture
+     and restores the drawable;
   4. `DrawPerspective` draws a full-screen quad (whose UVs are the
      object-normalized coords) through the parabola shader above;
   5. layers 2/3 (static, REC, flash, bezel, labels, map, HUD) draw flat
      on top and stay straight.
 
 The shader source lives in `SpriteBatch.cpp` (`kPanoramaPS_HLSL`), compiled
-at runtime with `D3DXCompileShader(ps_3_0)` like the sprite shaders, and the
+at runtime like the sprite shaders, and the
 three tuner knobs feed its `gParams` constant register.
 
-The device's auto depth-stencil is DISABLED (main.cpp): the game never
-writes depth, and the EDRAM would otherwise overflow -- back buffer +
-capture target nearly fill the 10 MB EDRAM already.
+The renderer uses no depth buffer: the game never writes depth.
 
 WHERE THE NUMBERS CAME FROM (reproduction recipe)
 -------------------------------------------------

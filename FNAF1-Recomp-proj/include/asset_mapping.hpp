@@ -21,7 +21,7 @@
 //  visually.
 //
 //  VS2010/C++03: plain `static const char* const` (internal linkage) — the
-//  C++17 `inline` variable form does NOT compile on the XDK toolchain.
+//  C++17 `inline` variable form does NOT compile under the project's C++98 setting.
 // ============================================================================
 
 namespace fnaf_asset {

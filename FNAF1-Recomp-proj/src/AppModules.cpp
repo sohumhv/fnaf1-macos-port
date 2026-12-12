@@ -8,7 +8,7 @@
  * game's code.  The declarations live next to them, in
  * include/FNaF2Module.h ... include/SLModule.h.
  *
- * See include/AppModules.h and docs/ARCHITECTURE.md.
+ * See include/AppModules.h.
  */
 
 #include "AppModules.h"
@@ -18,7 +18,7 @@
 #include "PakLoader.h"      // FindTexture for the module's own draws
 #include "SpriteBatch.h"
 #include "InputSystem.h"    // GameInput snapshot (office pan / screen switch)
-#include "XdkCompat.h"      // Snprintf — XDK CRT predates C99 snprintf
+#include "PlatformCompat.h"      // Snprintf
 #include <cstdio>
 
 namespace fnaf {
@@ -26,10 +26,10 @@ namespace fnaf {
 // ============================================================
 //  FNaF1Module — stage 1 adapter.
 //  The game itself still lives in main.cpp (state machine,
-//  Game/GameRender, audio callbacks, XContent save). This module
+//  Game/GameRender, audio callbacks, save). This module
 //  exists so the core can address "the game" through the contract;
 //  stage 2+ moves main.cpp's per-state dispatch behind Tick/Render
-//  piece by piece without changing behavior (ARCHITECTURE.md).
+//  piece by piece without changing behavior.
 // ============================================================
 
 FNaF1Module::FNaF1Module() : m_wantsExit(false) {}
@@ -56,7 +56,7 @@ void FNaF1Module::Render() {
 
 void FNaF1Module::RequestExit() {
     // Golden-Freddy-style force close will call this instead of exit(0)
-    // so the core can shut D3D/XAudio down cleanly (stage 2).
+    // so the core can shut the renderer and audio down cleanly (stage 2).
     m_wantsExit = true;
 }
 

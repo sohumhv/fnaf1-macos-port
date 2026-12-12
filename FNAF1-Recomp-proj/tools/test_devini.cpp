@@ -2,7 +2,7 @@
  * tools/test_devini.cpp — v2.111: the dev.ini parser test.
  *
  * The parser lives in include/DevIni.h (header-only) so it can be checked
- * here on the PC — the Xbox build only pulls it into main.cpp.
+ * here on the PC — main.cpp pulls it in too.
  *
  * The rule under test: the config only ever CHANGES what it names. A key
  * that is missing, malformed or carries an unknown value leaves the flag

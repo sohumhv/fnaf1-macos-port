@@ -90,6 +90,7 @@ add_library(fnaf_macos_fnaf1_core STATIC
     src/Game.cpp
     src/GameRender.cpp
     src/GameTimer.cpp
+    src/GraphicsSettings.cpp
     src/MenuSystem.cpp
     src/NightConfig.cpp
     src/PowerSystem.cpp
@@ -98,7 +99,7 @@ add_library(fnaf_macos_fnaf1_core STATIC
 )
 target_include_directories(fnaf_macos_fnaf1_core PUBLIC include)
 target_compile_definitions(fnaf_macos_fnaf1_core PUBLIC FNAF_MACOS)
-target_compile_definitions(fnaf_macos_fnaf1_core PRIVATE FNAF_LIVE_SAFE)
+target_compile_definitions(fnaf_macos_fnaf1_core PRIVATE)
 target_compile_options(fnaf_macos_fnaf1_core PRIVATE -Wall -Wextra)
 target_link_libraries(fnaf_macos_fnaf1_core PUBLIC
     fnaf_macos_input
@@ -111,7 +112,6 @@ add_executable(fnaf_macos
     src/AppModules.cpp
     src/AppRegistryMac.cpp
     src/DebugConsole.cpp
-    src/RoLMac.cpp
     src/MacMouse.cpp
     src/MacPlaytest.mm
     src/main.cpp
@@ -119,9 +119,16 @@ add_executable(fnaf_macos
 set_source_files_properties(src/MacPlaytest.mm PROPERTIES
     COMPILE_OPTIONS "-fobjc-arc")
 target_include_directories(fnaf_macos PRIVATE include)
-target_compile_definitions(fnaf_macos PRIVATE FNAF_MACOS FNAF_LIVE_SAFE)
+target_compile_definitions(fnaf_macos PRIVATE FNAF_MACOS)
 target_compile_options(fnaf_macos PRIVATE -Wall -Wextra)
 target_link_libraries(fnaf_macos PRIVATE fnaf_macos_fnaf1_core)
+
+add_executable(fnaf_ai_mirror_test
+    tools/test_ai_mirror.cpp
+)
+target_include_directories(fnaf_ai_mirror_test PRIVATE include)
+target_compile_definitions(fnaf_ai_mirror_test PRIVATE FNAF_MACOS)
+target_link_libraries(fnaf_ai_mirror_test PRIVATE fnaf_macos_fnaf1_core)
 
 add_executable(fnaf_macos_mouse_test
     src/MacMouse.cpp
@@ -149,6 +156,7 @@ target_link_libraries(fnaf_metal_sprite_batch_test PRIVATE
 enable_testing()
 add_test(NAME fnaf_input_mapping COMMAND fnaf_input_mapping_test)
 add_test(NAME fnaf_macos_mouse COMMAND fnaf_macos_mouse_test)
+add_test(NAME fnaf_ai_mirror COMMAND fnaf_ai_mirror_test)
 add_test(NAME fnaf_macos_pak_loader COMMAND fnaf_macos_pak_loader_test)
 add_test(NAME fnaf_macos_audio COMMAND fnaf_macos_audio_test)
 set_tests_properties(fnaf_macos_audio PROPERTIES

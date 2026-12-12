@@ -1,8 +1,8 @@
 /**
  * Five Nights at Freddy's 1 — Recompilation
- * AudioSystem.h: XAudio2 sound playback for pak sounds
+ * AudioSystem.h: SDL3 sound playback for pak sounds
  *
- * Xbox 360: XAudio2 (XDK) — up to 16 concurrent source voices.
+ * SDL3 audio: up to 16 concurrent source voices.
  * Normalized PCM and runtime-decoded MP3/WAV both submit PCM16 buffers.
  *
  * Wire-up is data-driven: every sound listed below is referenced by the
@@ -13,7 +13,7 @@
  *   powerdown       — power depletion (group 285)
  *   blip3           — menu navigation (title groups 28-31)
  *   static2 / darkness music — title ambience loops (title group 2)
- *   ... etc (see docs/AUDIO.md)
+ *   ... etc
  */
 
 #ifndef FNAF_AUDIO_SYSTEM_H
@@ -98,14 +98,14 @@ namespace Snd {
 // The original Clickteam "Set channel volume" values are 0..100 — a LINEAR
 // amplitude percentage. Clickteam hands that to DirectSound where it is
 // expressed as attenuation in dB (0 = unity, negative = quieter, ~-100 dB =
-// silence). XAudio2 takes an amplitude multiplier (1.0 = unity), so we go
-//   Clickteam 0..100  ->  dB  ->  XAudio2 amplitude
+// silence). The mixer takes an amplitude multiplier (1.0 = unity), so we go
+//   Clickteam 0..100  ->  dB  ->  amplitude
 // via these two helpers. Keeping the mixer in dB (not amplitude) also lets a
 // later positional-attenuation / master chain ADD gains instead of fudging
 // multipliers.
 // ------------------------------------------------------------
 
-// Decibels -> amplitude multiplier (XAudio2 SetVolume convention).
+// Decibels -> amplitude multiplier (SetVolume convention).
 //   0 dB = 1.0, -6 dB ~= 0.5, -20 dB = 0.1, -100 dB ~= silence.
 // Uses the C89 double math functions to stay VS2010-safe (no C99 log10f/powf).
 static inline float DbToAmplitude(float db) {
@@ -164,38 +164,29 @@ public:
     void StopAll();
 
     bool IsPlaying(const char* sndName) const;
-#if defined(FNAF_MACOS)
     u32 DeviceId() const { return m_deviceId; }
-#endif
 
 private:
     struct VoiceSlot {
-        void*  voice;        // IXAudio2SourceVoice* or SDL_AudioStream*
+        void*  voice;        // SDL_AudioStream*
         char   name[64];
         int    channel;      // v2.16: mixer channel this voice is bound to (-1 = none)
         float  pan;          // v2.91: channel pan at play time (-1..1)
         u32    sourceChannels;
         DecodedAudio decoded; // owned only for a compressed passthrough blob
-#if defined(FNAF_MACOS)
         const u8* audioData;
         u32 audioSize;
         bool looping;
-#endif
         bool   inUse;
     };
 
     void FreeSlot(int idx);
     bool PlayInternal(PakLoader* pak, const char* sndName, bool loop, float volume, int channel);
 
-#if defined(FNAF_MACOS)
     u32 m_deviceId;          // SDL_AudioDeviceID
     u32 m_outputFormat;      // SDL_AudioFormat
     u32 m_outputChannels;
     u32 m_outputSampleRate;
-#else
-    void* m_xaudio;          // IXAudio2*
-    void* m_master;          // IXAudio2MasteringVoice*
-#endif
     VoiceSlot m_slots[16];
     int   m_slotCount;
     float m_channelVolumeDb[32];   // v2.19: per-channel volume in dB (default 0.0 = unity)

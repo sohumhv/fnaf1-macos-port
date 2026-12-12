@@ -22,6 +22,7 @@
 
 #include "Types.h"
 #include "CfAnimTimer.h"
+#include "GraphicsSettings.h"
 
 namespace fnaf {
 
@@ -98,6 +99,11 @@ public:
     void RenderGameOver();
     // dimmed screen with PAUSED and the keys (macOS pause)
     void RenderPauseOverlay();
+    // The graphics options panel (v-sync, resolution, anti-aliasing,
+    // fullscreen) and the title-screen hint that opens it.
+    void RenderGraphicsPanel(const GraphicsSettings& gfx, int selected);
+    void RenderGraphicsHint();
+    static int GraphicsRowAt(float x, float y);   // -1 = none
     // frame "creepy start": dark face, then the two eye glints
     void RenderCreepyStart(bool eyes);
 
@@ -115,7 +121,7 @@ public:
     // v2.14: in-game achievements — full list screen (called from the title
     // menu) and the transient "Achievement Unlocked" toast overlay.
     void RenderAchievements(const Achievements& a);
-    void DrawAchievementToast(const char* name, int gamerscore);
+    void DrawAchievementToast(const char* name);
 
     // v2.17: DEBUG/DEV menu (god mode, night jump, 6AM/power-out/jumpscare
     // triggers, sound test, achievement tools, console toggle, 17-frame list).

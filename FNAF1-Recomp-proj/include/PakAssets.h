@@ -180,9 +180,8 @@ enum PakImg {
 // ------------------------------------------------------------
 //  Hotspot table (instance position = hotspot position).
 //  drawX = instanceX - hotspotX, drawY = instanceY - hotspotY
-//  v2.6.1: the XDK compiler is MSVC 10.0 (C++03) — it REJECTS the C++11
-//  brace-init form (PakHotspot( x, y ) -> C2143/C2275), so both structs
-//  carry a real constructor and every call site uses PakHotspot(x, y).
+//  v2.6.1: the project builds as C++98, which rejects the C++11
+//  brace-init form, so both structs carry a real constructor and every call site uses PakHotspot(x, y).
 // ------------------------------------------------------------
 struct PakHotspot {
     i16 x; i16 y;
