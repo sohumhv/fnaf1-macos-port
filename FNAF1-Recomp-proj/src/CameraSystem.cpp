@@ -25,12 +25,14 @@ static const char* s_cameraNames[12] = {
 CameraSystem::CameraSystem()
     : m_monitorUp(false)
     , m_currentCamera(CAM_OFF)
+    , m_lastCamera(CAM_1A)
 {
 }
 
 void CameraSystem::Reset() {
     m_monitorUp = false;
     m_currentCamera = CAM_OFF;
+    m_lastCamera = CAM_1A;
 }
 
 bool CameraSystem::ToggleMonitor() {
@@ -38,7 +40,7 @@ bool CameraSystem::ToggleMonitor() {
     if (!m_monitorUp) {
         m_currentCamera = CAM_OFF;
     } else if (m_currentCamera == CAM_OFF) {
-        m_currentCamera = CAM_1A; // Default camera when opening monitor
+        m_currentCamera = m_lastCamera;   // reopens where it was left (1A at night start)
     }
     return m_monitorUp;
 }
@@ -47,6 +49,8 @@ void CameraSystem::SetMonitorUp(bool up) {
     m_monitorUp = up;
     if (!up) {
         m_currentCamera = CAM_OFF;
+    } else if (m_currentCamera == CAM_OFF) {
+        m_currentCamera = m_lastCamera;
     }
 }
 
@@ -57,6 +61,7 @@ bool CameraSystem::IsMonitorUp() const {
 void CameraSystem::SwitchCamera(CameraId cam) {
     if (cam >= CAM_1A && cam <= CAM_7) {
         m_currentCamera = cam;
+        m_lastCamera = cam;
         // Switching camera also raises the monitor if it was down
         if (!m_monitorUp) {
             m_monitorUp = true;

@@ -49,6 +49,7 @@ public:
 private:
     bool     m_monitorUp;
     CameraId m_currentCamera;
+    CameraId m_lastCamera;   // the monitor reopens on this one
 };
 
 } // namespace fnaf

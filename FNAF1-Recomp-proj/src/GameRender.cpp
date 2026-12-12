@@ -1687,6 +1687,13 @@ void GameRender::RenderCustomize(const i32 levels[4], i32 sel) {
     }
 }
 
+void GameRender::RenderPauseOverlay() {
+    if (!m_batch || !m_text) return;
+    DrawSolidRect(0.0f, 0.0f, SCREEN_W, SCREEN_H, 0xA0000000u);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 330, "PAUSED", 0xFFFFFFFF);
+    m_text->DrawTextCenteredXY((i32)(SCREEN_W * 0.5f), 372, "P or Return: resume    Backspace: quit to title", 0xFFC8C8C8);
+}
+
 void GameRender::RenderGameOver() {
     if (!m_batch) return;
     DrawFrame(IMG_GAMEOVER_BG, 0, 0, SCREEN_W, SCREEN_H, 0xFFFFFFFF);

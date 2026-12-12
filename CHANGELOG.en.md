@@ -3,6 +3,15 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.190 — monitor reopens on its last camera; pause (macOS)
+
+- The monitor reopens on the camera it was left on (1A at the start of a
+  night) instead of always on 1A (all platforms).
+- macOS: P, Return or Start pauses during a night, and so does switching to
+  another app. The clock, the AI and the sound stop. While paused, Backspace
+  leaves to the title; Return used to do that at once.
+- Playtest: `FNAF_PAUSE=<frame>`.
+
 ## v2.189 — black frame backgrounds
 
 - The clear colour under each screen was tinted (green on 6 AM, dark red on

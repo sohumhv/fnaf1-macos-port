@@ -55,6 +55,9 @@ static void Sleep(unsigned int ms) {
 static bool g_appRunning = true;
 #if defined(FNAF_MACOS)
 static bool g_escapePressed = false;
+static bool g_pauseKey = false;      // P pressed, or the window lost focus
+static bool g_focusLost = false;
+static bool g_paused = false;        // the night is paused
 #include "MacMouse.h"
 #endif
 
@@ -422,6 +425,11 @@ static void PumpPlatformEvents() {
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
             event.key.scancode == SDL_SCANCODE_ESCAPE)
             g_escapePressed = true;
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+            event.key.scancode == SDL_SCANCODE_P)
+            g_pauseKey = true;
+        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && !MacPlaytestActive())
+            g_focusLost = true;   // pauses a running night when you switch away
         int windowW = 0, windowH = 0;
         SDL_GetWindowSize(g_window, &windowW, &windowH);
         fnaf::mouse::HandleEvent(event, windowW, windowH);
@@ -1600,7 +1608,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.189 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.190 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1635,7 +1643,7 @@ int main(int argc, char* argv[]){
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.189 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.190 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
@@ -2058,6 +2066,33 @@ int main(int argc, char* argv[]){
             if (g_devMode) g_debugConsole.Print("DEV menu ON");
         }
 
+#if defined(FNAF_MACOS)
+        // Pause (the original has none): P, Return or Start toggles it during
+        // a night; while paused, Backspace leaves to the title (what Return
+        // did before). Sound stops with it.
+        {
+            const bool focusLoss = g_focusLost && !g_paused;
+            const bool wantToggle = g_pauseKey || focusLoss || (gi.pause && !devToggled);
+            g_pauseKey = false;
+            g_focusLost = false;
+            if (state != GAME_STATE_PLAYING || g_fade.phase != 0) {
+                g_paused = false;
+            } else if (wantToggle) {
+                g_paused = !g_paused;
+                gi.pause = false;
+                if (g_paused) SDL_PauseAudioDevice((SDL_AudioDeviceID)g_audio.DeviceId());
+                else SDL_ResumeAudioDevice((SDL_AudioDeviceID)g_audio.DeviceId());
+            } else if (g_paused && gi.back) {
+                g_paused = false;
+                SDL_ResumeAudioDevice((SDL_AudioDeviceID)g_audio.DeviceId());
+                gi.pause = true;   // the old Return: back to the title
+            }
+            if (g_paused) { const bool keep = gi.pause; gi = GameInput(); gi.pause = keep; }
+        }
+        const bool paused = g_paused;
+#else
+        const bool paused = false;
+#endif
         g_render.SetLookDir(gi.lookDir);   // office pan window (v2.5)
         g_render.Tick(1.0f/60.0f);
         game.TickDoors(1.0f/60.0f);   // v2.22: door slide (visual, 60 Hz)
@@ -2080,11 +2115,11 @@ int main(int argc, char* argv[]){
                  state == GAME_STATE_MENU ||
                  state == GAME_STATE_DISCLAIMER)    rol::RestoreDefault();
         TickFade(state, 1.0f/60.0f);  // v2.15: advance any running fade (may change `state`)
-        if (g_goldenScareT >= 0.0f) {          // v2.17: scare flash timer
+        if (!paused && g_goldenScareT >= 0.0f) {          // v2.17: scare flash timer
             g_goldenScareT += 1.0f/60.0f;
             if (g_goldenScareT > 1.3f) g_goldenScareT = -1.0f;
         }
-        if (g_itsmeT >= 0.0f) {          // v2.27: hallucination window = 100 ticks (group 415)
+        if (!paused && g_itsmeT >= 0.0f) {          // v2.27: hallucination window = 100 ticks (group 415)
             g_itsmeT += 1.0f/60.0f;
             if (g_itsmeT > 100.0f/60.0f) g_itsmeT = -1.0f;
         }
@@ -2150,7 +2185,7 @@ int main(int argc, char* argv[]){
         }
         if (state != GAME_STATE_NIGHT_START) g_nightBlip = false;
 
-        if(state==GAME_STATE_PLAYING){
+        if(state==GAME_STATE_PLAYING && !paused){
             TickPhoneCall(game, 1.0f/60.0f);   // phone call belongs to the office, not the ad/card
             TickAudioMixer(game);              // v2.16: dynamic channel volumes each frame
             TickRandomEvents(game);            // v2.18: periodic pirate/breaths/circus one-shots
@@ -2569,7 +2604,7 @@ int main(int argc, char* argv[]){
             if(gi.cameraDown)  g_render.PerspTunerAdjust(g_tunerSel, -1, gi.cameraToggle);
             if(gi.yToggle)     g_render.PerspTunerReset(g_tunerSel);
         }
-        else if(state==GAME_STATE_PLAYING){
+        else if(state==GAME_STATE_PLAYING && !paused){
             // v2.53 (dump g95-109): door/light buttons listen only while the
             // monitor is DOWN; every press pays the 10-tick click cooldown;
             // buttons "jam" (error click, no action) only while an intruder
@@ -2693,7 +2728,7 @@ int main(int argc, char* argv[]){
         }
 
         // ---------------- LOGIC TICK (60 Hz) ----------------
-        if(g_fade.phase != 1){
+        if(g_fade.phase != 1 && !paused){
 #if defined(FNAF_MACOS)
             accumulator += MacPlaytestTimescale(game) / 60.0f;
 #else
@@ -2797,6 +2832,7 @@ int main(int argc, char* argv[]){
             if(g_ach.HasToast()){
                 g_render.DrawAchievementToast(g_ach.ToastName(), g_ach.ToastGamerscore());
             }
+            if(paused) g_render.RenderPauseOverlay();
             DrawFadeOverlay();
             FrameEnd();
         }

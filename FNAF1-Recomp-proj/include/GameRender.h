@@ -96,6 +96,8 @@ public:
 
     // Static + GAME OVER
     void RenderGameOver();
+    // dimmed screen with PAUSED and the keys (macOS pause)
+    void RenderPauseOverlay();
     // frame "creepy start": dark face, then the two eye glints
     void RenderCreepyStart(bool eyes);
 
